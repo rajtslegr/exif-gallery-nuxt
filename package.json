@@ -56,7 +56,7 @@
   },
   "devDependencies": {
     "@antfu/eslint-config": "10.0.0",
-    "@iconify-json/lucide": "1.2.159",
+    "@iconify-json/lucide": "1.2.160",
     "@iconify-json/radix-icons": "1.2.6",
     "@iconify-json/simple-icons": "1.2.104",
     "@nuxt/eslint": "1.17.0",
