@@ -27,7 +27,7 @@
     "@jsquash/resize": "2.1.1",
     "@jsquash/webp": "1.5.0",
     "@libsql/client": "0.18.0",
-    "@lucide/vue": "1.80.0",
+    "@lucide/vue": "1.83.0",
     "@nuxthub/core": "0.10.13",
     "@nuxtjs/device": "4.0.0",
     "@paralleldrive/cuid2": "3.3.0",
