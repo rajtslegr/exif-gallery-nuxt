@@ -340,8 +340,8 @@ importers:
         specifier: 17.6.3
         version: 17.6.3
       nuxi:
-        specifier: 4.1.0
-        version: 4.1.0(@nuxt/cli@4.0.3(@nuxt/schema@4.6.4)(jiti@2.7.0)(oxc-parser@0.153.0)(rolldown@1.2.16)(vite@8.3.6(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(stylus@0.57.0(supports-color@10.2.2))(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)))(jiti@2.7.0)
+        specifier: 4.1.1
+        version: 4.1.1(@nuxt/cli@4.0.3(@nuxt/schema@4.6.4)(jiti@2.7.0)(oxc-parser@0.153.0)(rolldown@1.2.16)(vite@8.3.6(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(stylus@0.57.0(supports-color@10.2.2))(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)))(jiti@2.7.0)
       pnpm:
         specifier: 12.23.0
         version: 12.23.0
@@ -6670,8 +6670,8 @@ packages:
   nth-check@2.1.1:
     resolution: {integrity: sha512-lqjrjmaOoAnWfMmBPL+XNnynZh2+swxiX3WUE0s4yEHI6m+AwrK2UZOimIRl3X/4QctVqS8AiZjFqyOGrMXb/w==}
 
-  nuxi@4.1.0:
-    resolution: {integrity: sha512-i6QZJyQqDF6Pyoe0ttdd5/cwlPx04KGeVws01CY3d378mpjntzGSHyBc8USYLPCqFmIqzqrgEyyA+MvtDapZPg==}
+  nuxi@4.1.1:
+    resolution: {integrity: sha512-l+sHkeV83DokoRp1rGBCO9Xi2V8D+88q0pXtiCN9syg3ooxk0ZSGSHCKxsb5Hwldc/OEoWH6T9p1/1SdGqJBag==}
     engines: {node: ^22.21.0 || ^24.11.0 || >=26.0.0}
     hasBin: true
     peerDependencies:
@@ -15436,7 +15436,7 @@ snapshots:
     dependencies:
       boolbase: 1.0.0
 
-  nuxi@4.1.0(@nuxt/cli@4.0.3(@nuxt/schema@4.6.4)(jiti@2.7.0)(oxc-parser@0.153.0)(rolldown@1.2.16)(vite@8.3.6(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(stylus@0.57.0(supports-color@10.2.2))(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)))(jiti@2.7.0):
+  nuxi@4.1.1(@nuxt/cli@4.0.3(@nuxt/schema@4.6.4)(jiti@2.7.0)(oxc-parser@0.153.0)(rolldown@1.2.16)(vite@8.3.6(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(stylus@0.57.0(supports-color@10.2.2))(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)))(jiti@2.7.0):
     optionalDependencies:
       '@nuxt/cli': 4.0.3(@nuxt/schema@4.6.4)(jiti@2.7.0)(oxc-parser@0.153.0)(rolldown@1.2.16)(vite@8.3.6(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(stylus@0.57.0(supports-color@10.2.2))(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1))
       jiti: 2.7.0
