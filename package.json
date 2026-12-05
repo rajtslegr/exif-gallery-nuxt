@@ -81,7 +81,7 @@
     "unocss-preset-shadcn": "1.0.1",
     "vitest": "5.1.2",
     "vue-tsc": "3.3.14",
-    "wrangler": "4.168.0"
+    "wrangler": "4.170.0"
   },
   "simple-git-hooks": {
     "pre-commit": "pnpm lint-staged"
