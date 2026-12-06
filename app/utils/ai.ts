@@ -1,6 +1,6 @@
 import { generateText } from 'ai'
-import { z } from 'zod'
 import { useAIConfig } from '../composables/useAIConfig'
+import { extractAiJson, sanitizeAiAnalysis } from './ai-sanitize'
 import { createAIClient } from './aiProviders'
 
 // Helper function to remove base64 prefix
@@ -16,11 +16,6 @@ function base64ToUint8Array(base64: string): Uint8Array {
     bytes[i] = binary.charCodeAt(i)
   }
   return bytes
-}
-
-// Helper function to clean up AI response text
-function cleanUpAiTextResponse(text: string) {
-  return text.trim().replace(/[\n\r]+/g, ' ')
 }
 
 /**
@@ -56,14 +51,6 @@ function initializeAIClient() {
 export async function getAiImageAnalysis(imageFile: File, compress = true) {
   const model = initializeAIClient()
   const { t } = useNuxtApp().$i18n
-  const imageAnalysisSchema = z.object({
-    title: z.string().max(20).describe(t('ai.title_desc')),
-    caption: z.string().max(60).describe(t('ai.caption_desc')),
-    tags: z.array(z.string()).max(4).describe(t('ai.tags_desc')),
-    semanticDescription: z.string().describe(t('ai.semantic_desc')),
-  })
-
-  type ImageAnalysis = z.infer<typeof imageAnalysisSchema>
 
   const AI_IMAGE_PROMPT = `${t('ai.question')}\n`
     + `- ${t('ai.title')}\n`
@@ -102,23 +89,9 @@ export async function getAiImageAnalysis(imageFile: File, compress = true) {
       ],
     })
 
-    // Try to extract JSON from the text
-    const jsonMatch = text.match(/\{[\s\S]*\}/)
-    const jsonStr = jsonMatch ? jsonMatch[0] : text
-
-    const parsed = JSON.parse(jsonStr)
-
-    // Validate the parsed result with the zod schema
-    const validated = imageAnalysisSchema.parse(parsed)
-
-    const result: ImageAnalysis = {
-      title: cleanUpAiTextResponse(validated.title || ''),
-      caption: cleanUpAiTextResponse(validated.caption || ''),
-      tags: (validated.tags || []).map((tag: string) => cleanUpAiTextResponse(tag)),
-      semanticDescription: cleanUpAiTextResponse(validated.semanticDescription || ''),
-    }
-
-    return result
+    // Models routinely violate the requested JSON shape (long titles, arrays for
+    // scalars, trailing commas), so extract leniently and clamp instead of throwing
+    return sanitizeAiAnalysis(extractAiJson(text))
   }
   catch (error) {
     console.error('Error generating image analysis:', error)
