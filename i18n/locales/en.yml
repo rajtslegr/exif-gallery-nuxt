@@ -172,3 +172,12 @@ error:
   not_found: This page does not exist
   server: Something went wrong on our side
   back_home: Back to the gallery
+batch_tag:
+  select: Select
+  select_untagged: 'Select untagged ({count})'
+  run: 'AI tag {count} selected'
+  progress: 'Tagging {done}/{total}…'
+  done: Batch tagging finished
+  done_with_errors: '{count} photos failed to tag'
+  no_result: AI returned nothing
+  ai_disabled: Enable AI in settings first
