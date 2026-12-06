@@ -48,7 +48,9 @@ export default eventHandler(async (event): Promise<PhotosResponse> => {
   // Every authenticated session is an admin session, so a session is enough.
   const { user } = await getUserSession(event)
   const includePrivateFields = !!user
-  if (!includePrivateFields)
+  if (includePrivateFields)
+    setHeader(event, 'Cache-Control', 'private, no-store')
+  else
     setGalleryPhotosCacheHeaders(event)
 
   const {

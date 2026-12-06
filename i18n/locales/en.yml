@@ -174,7 +174,9 @@ error:
   back_home: Back to the gallery
 batch_tag:
   select: Select
-  select_untagged: 'Select untagged ({count})'
+  select_untagged: Select untagged
+  selecting: Loading untagged…
+  load_failed: Could not load photos
   run: 'AI tag {count} selected'
   progress: 'Tagging {done}/{total}…'
   done: Batch tagging finished

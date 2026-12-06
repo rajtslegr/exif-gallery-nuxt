@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { SerializeObject } from 'nitropack'
 import pLimit from 'p-limit'
 import { usePhotosStore } from '~/stores/photos'
 
@@ -51,27 +52,54 @@ const pStore = usePhotosStore()
 const { t } = useI18n()
 
 const selectMode = ref(false)
-const selectedIds = ref<Set<string>>(new Set())
+const selected = ref<Map<string, IPhoto>>(new Map())
+const selecting = ref(false)
 const tagging = ref<{ done: number, total: number } | null>(null)
 
 function needsTags(photo: IPhoto) {
-  return !photo.title && !photo.caption && !photo.semanticDescription
+  return !photo.title && !photo.caption && !photo.semanticDescription && !photo.tags?.length
 }
 
-function toggleSelect(id: string, checked: boolean) {
-  const next = new Set(selectedIds.value)
+function toggleSelect(photo: IPhoto, checked: boolean) {
+  const next = new Map(selected.value)
   checked
-    ? next.add(id)
-    : next.delete(id)
-  selectedIds.value = next
+    ? next.set(photo.id, photo)
+    : next.delete(photo.id)
+  selected.value = next
 }
 
-// Only loaded photos (infinite scroll) — scroll to load more first
-function selectUntagged() {
-  selectedIds.value = new Set(photos.value.filter(needsTags).map(p => p.id))
+// The dashboard only holds the first page of the infinite list, so "untagged"
+// has to walk every page; otherwise a batch silently stops after the loaded tiles
+async function selectUntagged() {
+  selecting.value = true
+  try {
+    const untagged = new Map<string, IPhoto>()
+    let offset = 0
+    while (true) {
+      const response = await $fetch('/api/photos', {
+        params: { ...params.value, limit: 100, offset },
+      })
+      response.data.forEach((raw) => {
+        const photo = deserializePhoto(raw)
+        if (needsTags(photo))
+          untagged.set(photo.id, photo)
+      })
+      if (!response.hasMore)
+        break
+      offset += response.data.length
+    }
+    selected.value = untagged
+  }
+  catch (error) {
+    console.error('Failed to load untagged photos', error)
+    toast.error(t('batch_tag.load_failed'), {
+      description: getErrorMessage(error, 'Failed to load photos'),
+    })
+  }
+  finally {
+    selecting.value = false
+  }
 }
-
-const untaggedCount = computed(() => photos.value.filter(needsTags).length)
 
 const tagLimit = pLimit(1)
 async function tagPhoto(photo: IPhoto) {
@@ -80,21 +108,18 @@ async function tagPhoto(photo: IPhoto) {
   if (!ai.title && !ai.caption && !ai.tags.length)
     throw new Error(t('batch_tag.no_result'))
 
-  const updated = {
-    ...photo,
-    ...ai,
-    tags: ai.tags,
-  }
-  await $fetch(`/api/photos/${photo.id}`, {
+  // Store the saved row, not the AI guess: the server owns tag normalization and
+  // the edit dialog must show exactly what the database holds
+  const saved = await $fetch<SerializeObject<APIDataPhoto>>(`/api/photos/${photo.id}`, {
     method: 'PUT',
     body: {
-      title: updated.title,
-      caption: updated.caption,
-      semanticDescription: updated.semanticDescription,
+      title: ai.title,
+      caption: ai.caption,
+      semanticDescription: ai.semanticDescription,
       tags: ai.tags.join(','),
     },
   })
-  pStore.updatePhoto(updated)
+  pStore.updatePhoto(deserializePhoto(saved))
 }
 
 async function tagSelected() {
@@ -102,13 +127,15 @@ async function tagSelected() {
     toast.error(t('batch_tag.ai_disabled'))
     return
   }
-  const targets = photos.value.filter(p => selectedIds.value.has(p.id))
+  const targets = [
+    ...selected.value.values(),
+  ]
   tagging.value = { done: 0, total: targets.length }
   const failed: string[] = []
   for (const photo of targets) {
     try {
       await tagPhoto(photo)
-      toggleSelect(photo.id, false)
+      toggleSelect(photo, false)
     }
     catch (error: unknown) {
       failed.push(photo.fileName)
@@ -149,23 +176,23 @@ async function tagSelected() {
         :variant="selectMode ? 'default' : 'outline'"
         size="sm"
         :disabled="!!tagging"
-        @click="selectMode = !selectMode; selectedIds = new Set()"
+        @click="selectMode = !selectMode; selected = new Map()"
       >
         <div class="i-lucide-check-square" />
         <span>{{ $t('batch_tag.select') }}</span>
       </Button>
       <template v-if="selectMode">
-        <Button variant="outline" size="sm" :disabled="!!tagging" @click="selectUntagged">
-          <span>{{ $t('batch_tag.select_untagged', { count: untaggedCount }) }}</span>
+        <Button variant="outline" size="sm" :disabled="!!tagging || selecting" @click="selectUntagged">
+          <span>{{ selecting ? $t('batch_tag.selecting') : $t('batch_tag.select_untagged') }}</span>
         </Button>
         <Button
           size="sm"
-          :disabled="!selectedIds.size || !!tagging || !aiConfig.enabled"
+          :disabled="!selected.size || !!tagging || !aiConfig.enabled"
           @click="tagSelected"
         >
           <div class="i-lucide-sparkles" />
           <span v-if="tagging">{{ $t('batch_tag.progress', { done: tagging.done, total: tagging.total }) }}</span>
-          <span v-else>{{ $t('batch_tag.run', { count: selectedIds.size }) }}</span>
+          <span v-else>{{ $t('batch_tag.run', { count: selected.size }) }}</span>
         </Button>
       </template>
     </div>
@@ -188,9 +215,9 @@ async function tagSelected() {
         <Checkbox
           v-if="selectMode"
           class="bg-background/80 left-2 top-2 absolute backdrop-blur"
-          :model-value="selectedIds.has(photo.id)"
+          :model-value="selected.has(photo.id)"
           :aria-label="photoLabel(photo)"
-          @update:model-value="toggleSelect(photo.id, $event as boolean)"
+          @update:model-value="toggleSelect(photo, $event as boolean)"
         />
         <div v-else class="p-0.5 rounded-lg bg-background/60 op-100 flex gap-1 right-1 top-1 absolute backdrop-blur md:op-0 md:group-focus-within:op-100 md:group-hover:op-100">
           <TooltipIconButton
