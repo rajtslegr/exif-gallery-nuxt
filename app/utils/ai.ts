@@ -77,7 +77,7 @@ export async function getAiImageAnalysis(imageFile: File, compress = true) {
           content: [
             {
               type: 'text',
-              text: `${AI_IMAGE_PROMPT}\n\nReturn the result strictly in the following JSON format：{"title": "", "caption": "", "tags": [], "semanticDescription": ""}`,
+              text: `${AI_IMAGE_PROMPT}\n\nReturn the result strictly in the following JSON format：{"title": "at most 20 characters, whole words", "caption": "at most 6 words", "tags": ["keyword"], "semanticDescription": "one or two sentences"}`,
             },
             {
               type: 'file',

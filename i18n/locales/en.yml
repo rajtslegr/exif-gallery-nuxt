@@ -148,13 +148,13 @@ location:
   longitude: Longitude
   taken_at: Taken At
 ai:
-  title_desc: Generate a concise title for the image within 20 characters
+  title_desc: Generate a short title of at most 20 characters including spaces, never cut a word
   caption_desc: Describe key points of the image in no more than 6 words, without punctuation
   tags_desc: Up to 3 keyword tags to describe main elements, avoid adjectives and adverbs
   semantic_desc: Briefly describe the image content, directly state key points without leading phrases
   question: 'Please analyze this image and provide the following information in JSON format: '
-  title: Generate a concise title within 20 characters
-  caption: Describe key points in no more than 6 words without punctuation
+  title: Generate a short title of at most 20 characters including spaces (aim for 15, whole words only, no cut-off words)
+  caption: Describe key points in no more than 6 words (max 60 characters) without punctuation
   tags: Up to 3 keyword tags for main elements (avoid adjectives and adverbs)
   semantic: Briefly describe the image content directly without leading phrases
 toast:
@@ -183,3 +183,7 @@ batch_tag:
   done_with_errors: '{count} photos failed to tag'
   no_result: AI returned nothing
   ai_disabled: Enable AI in settings first
+  generate: Generate with AI
+  regenerate: Regenerate with AI
+  tagged_one: Photo tagged
+  photo_failed: AI tagging failed

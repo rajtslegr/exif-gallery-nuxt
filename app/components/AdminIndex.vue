@@ -122,6 +122,30 @@ async function tagPhoto(photo: IPhoto) {
   pStore.updatePhoto(deserializePhoto(saved))
 }
 
+const taggingPhoto = ref<string>()
+
+async function tagOne(photo: IPhoto) {
+  if (!aiConfig.value.enabled) {
+    toast.error(t('batch_tag.ai_disabled'))
+    return
+  }
+  taggingPhoto.value = photo.id
+  try {
+    await tagPhoto(photo)
+    toggleSelect(photo, false)
+    toast.success(t('batch_tag.tagged_one'))
+  }
+  catch (error: unknown) {
+    console.error('AI tag failed', photo.id, error)
+    toast.error(t('batch_tag.photo_failed'), {
+      description: getErrorMessage(error, 'AI analysis failed'),
+    })
+  }
+  finally {
+    taggingPhoto.value = undefined
+  }
+}
+
 async function tagSelected() {
   if (!aiConfig.value.enabled) {
     toast.error(t('batch_tag.ai_disabled'))
@@ -226,6 +250,15 @@ async function tagSelected() {
             variant="ghost"
             size="icon"
             @click="openEditDialog(photo)"
+          />
+          <TooltipIconButton
+            icon="i-lucide-sparkles"
+            :label="needsTags(photo) ? $t('batch_tag.generate') : $t('batch_tag.regenerate')"
+            variant="ghost"
+            size="icon"
+            :loading="taggingPhoto === photo.id"
+            :disabled="!loggedIn || !!tagging || !!taggingPhoto || !aiConfig.enabled"
+            @click="tagOne(photo)"
           />
           <TooltipIconButton
             icon="i-lucide-trash"

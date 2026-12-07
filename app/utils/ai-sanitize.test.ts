@@ -22,6 +22,11 @@ describe('sanitizeAiAnalysis', () => {
     expect(result.title).toHaveLength(20)
   })
 
+  it('clamps at a word boundary instead of cutting a word', () => {
+    const result = sanitizeAiAnalysis({ title: 'Golden hour over the city rooftops' })
+    expect(result.title).toBe('Golden hour over')
+  })
+
   it('joins an array caption into a string and clamps it', () => {
     const result = sanitizeAiAnalysis({
       caption: [

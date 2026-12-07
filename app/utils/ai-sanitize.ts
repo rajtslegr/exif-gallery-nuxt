@@ -22,9 +22,15 @@ function toAiText(value: unknown, max?: number): string {
       ? value
       : ''
   const text = cleanUpAiTextResponse(raw)
-  return max === undefined
-    ? text
-    : text.slice(0, max)
+  if (max === undefined || text.length <= max)
+    return text
+
+  // Cut at a word boundary so a clamped title never ends mid-word
+  const cut = text.slice(0, max)
+  const lastSpace = cut.lastIndexOf(' ')
+  return (lastSpace > max / 2
+    ? cut.slice(0, lastSpace)
+    : cut).trim()
 }
 
 /**
