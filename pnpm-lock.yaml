@@ -216,8 +216,8 @@ importers:
         specifier: 0.18.0
         version: 0.18.0
       '@lucide/vue':
-        specifier: 1.84.0
-        version: 1.84.0(vue@3.5.47(typescript@6.0.3))
+        specifier: 1.87.0
+        version: 1.87.0(vue@3.5.47(typescript@6.0.3))
       '@nuxthub/core':
         specifier: 0.10.13
         version: 0.10.13(@emnapi/core@1.10.0)(@emnapi/runtime@1.11.3)(@nuxt/schema@4.6.4)(confbox@0.3.2)(db0@0.3.4(@libsql/client@0.18.0)(drizzle-orm@0.45.4(@libsql/client@0.18.0)))(dotenv@17.4.2)(giget@3.3.1)(ioredis@5.11.1(supports-color@10.2.2))(jiti@2.7.0)(magic-string@0.30.21)(magicast@0.5.5)(mlly@1.8.2)(oxc-parser@0.153.0)(publint@0.3.24)(rolldown@1.2.16)(synckit@0.11.13)(typescript@6.0.3)(unplugin@3.4.0(esbuild@0.28.2)(rolldown@1.2.16)(rollup@4.68.0)(vite@8.3.6(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(stylus@0.57.0(supports-color@10.2.2))(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)))(vue-tsc@3.3.14(typescript@6.0.3))
@@ -1779,8 +1779,8 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@lucide/vue@1.84.0':
-    resolution: {integrity: sha512-vZ3zqp8djXeuphloLxcFuQ2ehHdorPBIHXUy6H70Z62zxUoufQOqqo+pFyQRgMiZSvVtr5oCUeF45WynvBJfbw==}
+  '@lucide/vue@1.87.0':
+    resolution: {integrity: sha512-eQZMGUzcm7fZE3Mto3t9q/pMA5/kYK1xF87SGXm6Po/RlY6FowyhrWN3kav/0V/jERe7dhARrXxHkQhCwRJkAQ==}
     peerDependencies:
       vue: '>=3.0.1'
 
@@ -9903,7 +9903,7 @@ snapshots:
   '@libsql/win32-x64-msvc@0.5.29':
     optional: true
 
-  '@lucide/vue@1.84.0(vue@3.5.47(typescript@6.0.3))':
+  '@lucide/vue@1.87.0(vue@3.5.47(typescript@6.0.3))':
     dependencies:
       vue: 3.5.47(typescript@6.0.3)
 
