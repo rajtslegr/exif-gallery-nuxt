@@ -167,11 +167,17 @@ ai:
   caption_desc: Describe key points of the image in no more than 6 words, without punctuation
   tags_desc: Up to 3 keyword tags to describe main elements, avoid adjectives and adverbs
   semantic_desc: Briefly describe the image content, directly state key points without leading phrases
-  question: 'Please analyze this image and provide the following information in JSON format: '
-  title: Generate a short title of at most 20 characters including spaces (aim for 15, whole words only, no cut-off words)
-  caption: Describe key points in no more than 6 words (max 60 characters) without punctuation
-  tags: Up to 3 keyword tags for main elements (avoid adjectives and adverbs)
-  semantic: Briefly describe the image content directly without leading phrases
+  question: 'Analyze this image and return JSON with these fields: '
+  title: >-
+    Title: name the main subject in 2-4 words, at most 20 characters, no
+    punctuation. Write a complete phrase and never end on a preposition or
+    article (write "Red Boat", not "Red Boat on").
+  caption: >-
+    Caption: the main details in at most 6 words (max 60 characters), without punctuation
+  tags: >-
+    Tags: up to 3 keywords for the main elements (avoid adjectives and adverbs)
+  semantic: >-
+    Semantic description: what the image shows in one or two sentences, without leading phrases
 toast:
   delete_success: Photo deleted successfully
   delete_failed: Could not delete the photo

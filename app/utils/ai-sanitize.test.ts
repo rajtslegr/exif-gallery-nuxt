@@ -24,7 +24,24 @@ describe('sanitizeAiAnalysis', () => {
 
   it('clamps at a word boundary instead of cutting a word', () => {
     const result = sanitizeAiAnalysis({ title: 'Golden hour over the city rooftops' })
-    expect(result.title).toBe('Golden hour over')
+    expect(result.title).toBe('Golden hour')
+  })
+
+  it('drops a dangling preposition left by the clamp', () => {
+    expect(sanitizeAiAnalysis({ title: 'Purple Booklet on a wooden desk' }).title)
+      .toBe('Purple Booklet')
+    expect(sanitizeAiAnalysis({ title: 'Purple Booklet on' }).title)
+      .toBe('Purple Booklet')
+  })
+
+  it('drops a trailing article and punctuation', () => {
+    expect(sanitizeAiAnalysis({ title: 'Sunset over the' }).title).toBe('Sunset')
+    expect(sanitizeAiAnalysis({ title: 'Red canoe.' }).title).toBe('Red canoe')
+    expect(sanitizeAiAnalysis({ title: 'Red canoe, on' }).title).toBe('Red canoe')
+  })
+
+  it('keeps a single-word title even if it is a connector word', () => {
+    expect(sanitizeAiAnalysis({ title: 'The' }).title).toBe('The')
   })
 
   it('joins an array caption into a string and clamps it', () => {

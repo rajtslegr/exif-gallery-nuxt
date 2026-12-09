@@ -9,9 +9,54 @@ export interface AiImageAnalysis {
   semanticDescription: string
 }
 
+// Words that leave a title hanging when the phrase stops there, e.g. a clamp
+// that stops at "Purple Booklet on"
+const DANGLING_TAIL_WORDS = new Set([
+  'a',
+  'an',
+  'and',
+  'as',
+  'at',
+  'by',
+  'for',
+  'from',
+  'in',
+  'into',
+  'near',
+  'of',
+  'on',
+  'onto',
+  'or',
+  'over',
+  'the',
+  'to',
+  'under',
+  'with',
+])
+
 // Helper function to clean up AI response text
 export function cleanUpAiTextResponse(text: string) {
   return text.trim().replace(/[\n\r]+/g, ' ')
+}
+
+function stripTrailingPunctuation(text: string) {
+  return text.replace(/[\s,.;:!?-]+$/, '')
+}
+
+/**
+ * Drop connector words and punctuation left dangling at the end of a title.
+ * "Purple Booklet on" and "Sunset over the" become "Purple Booklet" and
+ * "Sunset"; a title made of nothing else is kept as-is.
+ */
+export function trimDanglingTail(text: string) {
+  const words = stripTrailingPunctuation(text).split(' ')
+  while (words.length > 1) {
+    const last = words[words.length - 1]
+    if (!last || !DANGLING_TAIL_WORDS.has(stripTrailingPunctuation(last).toLowerCase()))
+      break
+    words.pop()
+  }
+  return stripTrailingPunctuation(words.join(' '))
 }
 
 // Models return arrays for scalar fields and oversized strings; coerce instead of failing
@@ -56,7 +101,7 @@ export function sanitizeAiAnalysis(parsed: unknown): AiImageAnalysis {
     : {}
 
   return {
-    title: toAiText(obj.title, AI_TITLE_MAX),
+    title: trimDanglingTail(toAiText(obj.title, AI_TITLE_MAX)),
     caption: toAiText(obj.caption, AI_CAPTION_MAX),
     tags: Array.isArray(obj.tags)
       ? obj.tags
