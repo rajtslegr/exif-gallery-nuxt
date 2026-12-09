@@ -2,6 +2,7 @@ import type { LanguageModel } from 'ai'
 import type { AIProviderConfig } from '../composables/useAIConfig'
 import { createGoogleGenerativeAI } from '@ai-sdk/google'
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible'
+import { DEFAULT_MODELS } from '../composables/useAIConfig'
 
 // Subset of the Gemini /models response we care about
 interface GeminiModelsResponse {
@@ -49,7 +50,7 @@ export function createAIClient(provider: AIProviderConfig): LanguageModel | null
           baseURL: provider.baseURL || 'https://api.openai.com/v1',
           apiKey: provider.apiKey,
         })
-        const modelId = provider.model || 'gpt-4o'
+        const modelId = provider.model || DEFAULT_MODELS.openai
 
         return client.chatModel(modelId)
       }
@@ -59,7 +60,7 @@ export function createAIClient(provider: AIProviderConfig): LanguageModel | null
           apiKey: provider.apiKey,
         })
         // Use the custom model or the default one
-        const modelId = provider.model || 'gemini-3.1-flash-lite'
+        const modelId = provider.model || DEFAULT_MODELS.gemini
         return client(modelId)
       }
       default:
@@ -74,22 +75,19 @@ export function createAIClient(provider: AIProviderConfig): LanguageModel | null
 }
 
 /**
- * Fetch the model list from the provider
- * Providers expose models differently:
- * - OpenAI: /models endpoint
+ * Fetch the model list from the provider. Failures throw so the settings dialog
+ * can show what the provider actually answered instead of an empty list.
+ * - OpenAI compatible: GET /models
  * - Gemini: the models.list endpoint https://generativelanguage.googleapis.com/v1beta/models
  */
 export async function fetchModels(
   provider: AIProviderConfig,
 ): Promise<AIModel[]> {
-  if (!provider.apiKey) {
-    console.error('[AI] API key is missing for provider:', provider.id)
-    return []
-  }
+  if (!provider.apiKey)
+    throw new Error('API key is missing')
 
-  try {
-    // Gemini uses the models.list endpoint
-    if (provider.type === 'gemini') {
+  switch (provider.type) {
+    case 'gemini': {
       const url = new URL('https://generativelanguage.googleapis.com/v1beta/models')
       url.searchParams.append('key', provider.apiKey)
 
@@ -99,37 +97,26 @@ export async function fetchModels(
           'Content-Type': 'application/json',
         },
       })
-
-      if (!response.ok) {
-        console.error('[AI] Failed to fetch Gemini models:', response.status, response.statusText)
-        const errorText = await response.text()
-        console.error('[AI] Error response:', errorText)
-        return []
-      }
+      if (!response.ok)
+        throw new Error(await describeFailedResponse(response))
 
       // Gemini response shape: { models: [{ name: "models/gemini-1.5-flash-001", baseModelId: "gemini-1.5-flash", ... }] }
       const data = await response.json() as GeminiModelsResponse
+      if (!Array.isArray(data.models))
+        throw new TypeError('Unexpected Gemini response format')
 
-      if (Array.isArray(data.models)) {
-        return data.models
-          .map(model => ({
-            id: model.baseModelId || model.name || '',
-            name: model.displayName || model.baseModelId,
-            description: model.description,
-          }))
-          .filter(model => model.id)
-      }
-
-      console.error('[AI] Unexpected Gemini response format')
-      return []
+      return data.models
+        .map(model => ({
+          id: model.baseModelId || model.name || '',
+          name: model.displayName || model.baseModelId,
+          description: model.description,
+        }))
+        .filter(model => model.id)
     }
 
-    // OpenAI-compatible APIs use the /models endpoint
-    if (provider.type === 'openai') {
-      if (!provider.baseURL) {
-        console.error('[AI] Base URL is missing for provider:', provider.id)
-        return []
-      }
+    case 'openai': {
+      if (!provider.baseURL)
+        throw new Error('Base URL is missing')
 
       // Ensure baseURL ends with / so URL joining works
       const normalizedBaseURL = provider.baseURL.endsWith('/')
@@ -144,65 +131,31 @@ export async function fetchModels(
           'Content-Type': 'application/json',
         },
       })
-
-      if (!response.ok) {
-        console.error('[AI] Failed to fetch OpenAI models:', response.status, response.statusText)
-        const errorText = await response.text()
-        console.error('[AI] Error response:', errorText)
-        return []
-      }
+      if (!response.ok)
+        throw new Error(await describeFailedResponse(response))
 
       // OpenAI response shape: { object: "list", data: [{ id: "gpt-4o", object: "model", ... }] }
       const data = await response.json() as OpenAIModelsResponse
+      if (!Array.isArray(data.data))
+        throw new TypeError('Unexpected OpenAI response format')
 
-      if (Array.isArray(data.data)) {
-        return data.data.map(model => ({
-          id: model.id,
-          name: model.name || model.id,
-          description: model.description,
-          created: model.created,
-          owned_by: model.owned_by,
-        }))
-      }
-
-      console.error('[AI] Unexpected OpenAI response format')
-      return []
+      return data.data.map(model => ({
+        id: model.id,
+        name: model.name || model.id,
+        description: model.description,
+        created: model.created,
+        owned_by: model.owned_by,
+      }))
     }
-
-    console.error('[AI] Unsupported provider type for fetching models:', provider.type)
-    return []
-  }
-  catch (error) {
-    console.error('[AI] Error fetching models:', error)
-    return []
   }
 }
 
-/**
- * Test the provider connection
- */
-export async function testProviderConnection(
-  provider: AIProviderConfig,
-): Promise<{ success: boolean, error?: string }> {
-  if (!provider.apiKey) {
-    return { success: false, error: 'API key is missing' }
-  }
-
-  if (!provider.baseURL) {
-    return { success: false, error: 'Base URL is missing' }
-  }
-
-  try {
-    // Fetch the model list to test the connection
-    await fetchModels(provider)
-    return { success: true }
-  }
-  catch (error) {
-    const errorMessage = error instanceof Error
-      ? error.message
-      : 'Unknown error'
-    return { success: false, error: errorMessage }
-  }
+async function describeFailedResponse(response: Response) {
+  const body = (await response.text()).trim()
+  const detail = body
+    ? `: ${body.slice(0, 200)}`
+    : ''
+  return `${response.status} ${response.statusText}${detail}`
 }
 
 /**

@@ -22,4 +22,8 @@ describe('parseTagNames', () => {
   it('does not treat commas inside a name as separators', () => {
     expect(parseTagNames('a,b')).toEqual(['a', 'b'])
   })
+
+  it('normalizes case, a leading hash and trailing punctuation', () => {
+    expect(parseTagNames('Sunset., #Sunset, GOLDEN  HOUR')).toEqual(['sunset', 'golden hour'])
+  })
 })

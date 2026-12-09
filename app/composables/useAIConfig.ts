@@ -11,7 +11,6 @@ export interface AIProviderConfig {
   model?: string // Custom model name
   enabled: boolean // Whether it is enabled
   createdAt: number // Creation timestamp
-  apiFormat?: 'completions' | 'responses' // API format for OpenAI-compatible providers
 }
 
 // Legacy AI config interface (kept for backward compatibility)
@@ -29,6 +28,13 @@ export interface AIConfig {
   providers: Record<string, AIProviderConfig> // All provider configs
 }
 
+// One source of truth for the model a fresh provider starts on; the client falls
+// back to the same ids when a provider has no model set
+export const DEFAULT_MODELS: Record<ProviderType, string> = {
+  gemini: 'gemini-2.0-flash',
+  openai: 'gpt-4o',
+}
+
 // Default provider config
 const defaultProviders: Record<string, AIProviderConfig> = {
   openai: {
@@ -37,10 +43,9 @@ const defaultProviders: Record<string, AIProviderConfig> = {
     type: 'openai',
     apiKey: '',
     baseURL: 'https://api.openai.com/v1',
-    model: 'gpt-4o',
+    model: DEFAULT_MODELS.openai,
     enabled: false,
     createdAt: Date.now(),
-    apiFormat: 'completions',
   },
   gemini: {
     id: 'gemini',
@@ -48,7 +53,7 @@ const defaultProviders: Record<string, AIProviderConfig> = {
     type: 'gemini',
     apiKey: '',
     baseURL: 'https://generativelanguage.googleapis.com/v1beta',
-    model: 'gemini-2.0-flash',
+    model: DEFAULT_MODELS.gemini,
     enabled: false,
     createdAt: Date.now(),
   },
@@ -116,11 +121,6 @@ export function useAIConfig() {
     return config.value.providers[config.value.selectedProviderId]
   })
 
-  // Get all enabled providers
-  const enabledProviders = computed(() => {
-    return Object.values(config.value.providers).filter(p => p.enabled)
-  })
-
   // Add a custom provider
   function addProvider(provider: Omit<AIProviderConfig, 'id' | 'createdAt'>) {
     const id = `custom-${Date.now()}`
@@ -164,26 +164,12 @@ export function useAIConfig() {
     }
   }
 
-  // Get the default model of a provider
-  function getDefaultModelForType(type: ProviderType): string {
-    switch (type) {
-      case 'openai':
-        return 'gpt-4o'
-      case 'gemini':
-        return 'gemini-3-flash-preview'
-      default:
-        return ''
-    }
-  }
-
   return {
     config,
     selectedProvider,
-    enabledProviders,
     addProvider,
     updateProvider,
     removeProvider,
     setSelectedProvider,
-    getDefaultModelForType,
   }
 }

@@ -1,6 +1,6 @@
 export const AI_TITLE_MAX = 20
 export const AI_CAPTION_MAX = 60
-export const AI_TAGS_MAX = 4
+export const AI_TAGS_MAX = 3
 
 export interface AiImageAnalysis {
   title: string
@@ -78,17 +78,70 @@ function toAiText(value: unknown, max?: number): string {
     : cut).trim()
 }
 
+/** Index just past the brace that closes the object starting at `start`. */
+function findObjectEnd(text: string, start: number): number | undefined {
+  let depth = 0
+  let inString = false
+  let escaped = false
+
+  for (let index = start; index < text.length; index++) {
+    const char = text[index]
+
+    if (inString) {
+      if (escaped)
+        escaped = false
+      else if (char === '\\')
+        escaped = true
+      else if (char === '"')
+        inString = false
+      continue
+    }
+
+    if (char === '"')
+      inString = true
+    else if (char === '{')
+      depth++
+    else if (char === '}' && --depth === 0)
+      return index + 1
+  }
+
+  return undefined
+}
+
 /**
- * Extract the JSON object from a model response. Models frequently emit trailing
- * commas, so drop them before parsing.
+ * Extract the first object that actually parses. Models emit trailing commas,
+ * second objects and braces in prose; a greedy regex spans them into invalid JSON
+ * and loses a whole analysis.
  */
 export function extractAiJson(text: string): unknown {
-  const jsonMatch = text.match(/\{[\s\S]*\}/)
-  let jsonStr = jsonMatch
-    ? jsonMatch[0]
-    : text
-  jsonStr = jsonStr.replace(/,(\s*[}\]])/g, '$1')
-  return JSON.parse(jsonStr)
+  const dropTrailingCommas = (json: string) => json.replace(/,(\s*[}\]])/g, '$1')
+
+  for (let start = text.indexOf('{'); start !== -1; start = text.indexOf('{', start + 1)) {
+    const end = findObjectEnd(text, start)
+    if (end === undefined)
+      break
+
+    try {
+      return JSON.parse(dropTrailingCommas(text.slice(start, end)))
+    }
+    catch {
+      // Braces in prose or an inner object: try the next opening brace
+    }
+  }
+
+  return JSON.parse(dropTrailingCommas(text))
+}
+
+/**
+ * Tags are matched by name, so "#Sunset" and "sunset." would fork new tags and
+ * split the photo counts.
+ */
+export function normalizeAiTag(tag: string) {
+  return cleanUpAiTextResponse(tag)
+    .replace(/^#+/, '')
+    .replace(/[\s,.;:!?]+$/g, '')
+    .replace(/\s+/g, ' ')
+    .toLowerCase()
 }
 
 /**
@@ -104,10 +157,12 @@ export function sanitizeAiAnalysis(parsed: unknown): AiImageAnalysis {
     title: trimDanglingTail(toAiText(obj.title, AI_TITLE_MAX)),
     caption: toAiText(obj.caption, AI_CAPTION_MAX),
     tags: Array.isArray(obj.tags)
-      ? obj.tags
-          .filter((tag): tag is string => typeof tag === 'string')
-          .slice(0, AI_TAGS_MAX)
-          .map(tag => cleanUpAiTextResponse(tag))
+      ? [
+          ...new Set(obj.tags
+            .filter((tag): tag is string => typeof tag === 'string')
+            .map(normalizeAiTag)
+            .filter(Boolean)),
+        ].slice(0, AI_TAGS_MAX)
       : [],
     semanticDescription: toAiText(obj.semanticDescription),
   }

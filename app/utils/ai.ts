@@ -26,12 +26,12 @@ function initializeAIClient() {
   const { config, selectedProvider } = useAIConfig()
 
   if (!config.value.enabled) {
-    console.error('[DEV] AI is disabled. Please enable it in the settings.')
+    console.error('[AI] AI is disabled. Please enable it in the settings.')
     return null
   }
 
   if (!selectedProvider.value) {
-    console.error('[DEV] No provider selected. Please select a provider in the settings.')
+    console.error('[AI] No provider selected. Please select a provider in the settings.')
     return null
   }
 

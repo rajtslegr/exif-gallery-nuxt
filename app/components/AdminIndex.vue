@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import type { SerializeObject } from 'nitropack'
-import pLimit from 'p-limit'
 import { usePhotosStore } from '~/stores/photos'
 
 const { loggedIn } = useUserSession()
@@ -91,13 +90,12 @@ async function selectUntagged() {
   }
 }
 
-const tagLimit = pLimit(1)
 async function tagPhoto(photo: IPhoto) {
   const blob = await fetch(`/photos/${photoThumbnail(photo)}`).then(r => r.blob())
   // Providers throttle and drop connections; without a retry a single 429 leaves
   // the photo permanently untagged in the middle of a batch.
   const ai = await withRetry(
-    () => tagLimit(() => getAiImageAnalysis(new File([blob], 'thumbnail', { type: blob.type }), false)),
+    () => getAiImageAnalysis(new File([blob], 'thumbnail', { type: blob.type }), false),
     {
       attempts: 3,
       baseDelay: 800,

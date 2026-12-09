@@ -12,6 +12,16 @@ describe('extractAiJson', () => {
       tags: ['a'],
     })
   })
+
+  it('stops at the first complete object when the reply has more than one', () => {
+    expect(extractAiJson('{"title": "Cat"}\n{"title": "Dog"}')).toEqual({ title: 'Cat' })
+  })
+
+  it('ignores braces inside strings and prose', () => {
+    expect(extractAiJson('Note { see below } -> {"title": "Cat {in} hat"}')).toEqual({
+      title: 'Cat {in} hat',
+    })
+  })
 })
 
 describe('sanitizeAiAnalysis', () => {
@@ -57,11 +67,23 @@ describe('sanitizeAiAnalysis', () => {
     expect(result.caption).toContain('one, two')
   })
 
-  it('keeps only string tags and caps them at four', () => {
+  it('keeps only string tags and caps them at three', () => {
     const result = sanitizeAiAnalysis({
       tags: ['a', 5, 'b', 'c', 'd', 'e'],
     })
-    expect(result.tags).toEqual(['a', 'b', 'c', 'd'])
+    expect(result.tags).toEqual(['a', 'b', 'c'])
+  })
+
+  it('normalizes tags so they cannot fork from the stored ones', () => {
+    const result = sanitizeAiAnalysis({
+      tags: [
+        '#Sunset',
+        'Sunset.',
+        'GOLDEN  HOUR',
+        'sunset',
+      ],
+    })
+    expect(result.tags).toEqual(['sunset', 'golden hour'])
   })
 
   it('normalizes newlines in text fields', () => {

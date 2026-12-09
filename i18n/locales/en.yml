@@ -83,7 +83,6 @@ ai_config:
   base_url_placeholder: Enter API URL, leave empty for default
   model: Model
   model_placeholder: Enter model name
-  api_format: API Format
   add_provider: Add Provider
   add_provider_desc: Add a new AI provider configuration
   provider_name: Provider Name
@@ -163,10 +162,6 @@ location:
   longitude: Longitude
   taken_at: Taken At
 ai:
-  title_desc: Generate a short title of at most 20 characters including spaces, never cut a word
-  caption_desc: Describe key points of the image in no more than 6 words, without punctuation
-  tags_desc: Up to 3 keyword tags to describe main elements, avoid adjectives and adverbs
-  semantic_desc: Briefly describe the image content, directly state key points without leading phrases
   question: 'Analyze this image and return JSON with these fields: '
   title: >-
     Title: name the main subject in 2-4 words, at most 20 characters, no

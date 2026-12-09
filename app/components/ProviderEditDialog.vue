@@ -26,7 +26,6 @@ const type = ref<ProviderType>(props.provider?.type || 'openai')
 const apiKey = ref(props.provider?.apiKey || '')
 const baseUrl = ref(props.provider?.baseURL || getDefaultBaseUrl(type.value))
 const model = ref(props.provider?.model || '')
-const apiFormat = ref<'completions' | 'responses'>(props.provider?.apiFormat || 'completions')
 const availableModels = ref<string[]>([])
 const isLoadingModels = ref(false)
 const testConnectionResult = ref<{ success: boolean, error?: string, modelCount?: number } | null>(null)
@@ -88,8 +87,9 @@ async function fetchModelsList() {
     const models = await fetchModels(tempConfig)
     availableModels.value = models.map(m => m.id)
 
-    // Pick the first model when the current one is missing from a non-empty list
-    if (availableModels.value.length > 0 && !availableModels.value.includes(model.value!)) {
+    // Only fill an empty model: the list is ordered by the provider, so replacing
+    // a deliberately chosen model here would silently swap it for a random one
+    if (!model.value && availableModels.value.length > 0) {
       model.value = availableModels.value[0]!
     }
 
@@ -137,9 +137,6 @@ function handleSave() {
       : undefined,
     model: model.value!,
     enabled: props.provider?.enabled ?? true,
-    apiFormat: type.value === 'openai'
-      ? apiFormat.value
-      : undefined,
   })
 
   // Reset the form
@@ -160,7 +157,6 @@ function resetForm() {
   apiKey.value = ''
   baseUrl.value = getDefaultBaseUrl('openai')
   model.value = ''
-  apiFormat.value = 'completions'
   availableModels.value = []
   testConnectionResult.value = null
 }
@@ -174,7 +170,6 @@ watch(() => props.open, (isOpen) => {
     apiKey.value = props.provider.apiKey
     baseUrl.value = props.provider.baseURL || getDefaultBaseUrl(props.provider.type)
     model.value = props.provider.model || ''
-    apiFormat.value = props.provider.apiFormat || 'completions'
     availableModels.value = []
     testConnectionResult.value = null
   }
@@ -219,24 +214,6 @@ watch(() => props.open, (isOpen) => {
               </SelectItem>
               <SelectItem value="gemini">
                 Gemini
-              </SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-
-        <!-- API format (only for OpenAI-compatible providers) -->
-        <div v-if="type === 'openai'">
-          <Label for="provider-api-format">{{ $t('ai_config.api_format') || 'API format' }}</Label>
-          <Select id="provider-api-format" v-model="apiFormat">
-            <SelectTrigger>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="completions">
-                Chat Completions API
-              </SelectItem>
-              <SelectItem value="responses">
-                Responses API
               </SelectItem>
             </SelectContent>
           </Select>
