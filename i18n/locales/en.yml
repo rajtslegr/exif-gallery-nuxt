@@ -29,6 +29,7 @@ header:
   admin: Admin Panel
   admin_dashboard: Admin Dashboard
   admin_upload: Upload Photos
+  admin_settings: Settings
   gallery_view: Gallery View
   grid_view: Grid View
   theme: Customize Theme
@@ -70,6 +71,8 @@ compression_config:
   avif: AVIF
   avif_info: AVIF format has a better algorithm, but compression time is much longer
   thumbnail: Generate thumbnail
+settings:
+  description: AI providers used for titles, captions, tags and semantic descriptions.
 ai_config:
   enable: Enable AI feature extraction
   providers: AI Providers
@@ -93,6 +96,7 @@ ai_config:
   cancel: Cancel
   save: Save
   selected: Selected
+  missing_key: missing API key
   fetch_models: Fetch Models
   connection_success: Connection successful
   connection_failed: Connection failed
@@ -109,6 +113,12 @@ file_upload:
   modified: modified
 upload_photo:
   untitled: Untitled
+  uploaded: 'Uploaded {title}'
+  upload_failed: Upload failed
+  leave_title: Leave this page?
+  leave_desc: Photos are still waiting to be uploaded. Leaving discards the compression work.
+  leave_stay: Stay
+  leave_leave: Leave page
   upload_button: Upload
   ai_button: AI Recognition
   ai_error: AI Analysis Failed
@@ -120,6 +130,11 @@ edit_photo:
   title: Edit Photo
   cancel: Cancel
   save_changes: Save Changes
+  updated: Photo updated
+  update_failed: Could not update the photo
+  unsaved_changes: You have unsaved changes
+  discard: Discard
+  keep_editing: Keep editing
 basic_info:
   title: Basic Information
   photo_title: Title
@@ -159,6 +174,8 @@ ai:
   semantic: Briefly describe the image content directly without leading phrases
 toast:
   delete_success: Photo deleted successfully
+  delete_failed: Could not delete the photo
+  try_again: Please try again
 search:
   placeholder: Search by title, description, location or tags...
   hint: Multi-keyword search supported, separate with spaces (e.g. Canon sunset)
@@ -172,6 +189,11 @@ error:
   not_found: This page does not exist
   server: Something went wrong on our side
   back_home: Back to the gallery
+field_ai:
+  regenerate: Regenerate with AI
+  no_source: No image available for AI
+  needs_key: AI needs a provider API key
+  needs_key_hint: Add the secret key under Upload Photos → Enable AI feature extraction.
 batch_tag:
   select: Select
   select_untagged: Select untagged
@@ -187,3 +209,6 @@ batch_tag:
   regenerate: Regenerate with AI
   tagged_one: Photo tagged
   photo_failed: AI tagging failed
+
+admin:
+  photo: Photo

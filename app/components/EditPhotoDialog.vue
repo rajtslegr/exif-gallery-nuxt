@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { SerializeObject } from 'nitropack'
+
 const { photo } = defineProps<{
   photo: IPhoto | undefined
 }>()
@@ -7,30 +9,40 @@ const open = defineModel<boolean>('open')
 
 const { loggedIn } = useUserSession()
 const pStore = usePhotosStore()
+const { t } = useI18n()
 
-const editedPhoto = ref<IPhoto>()
+// The form mutates its model in place, so it must hold a real local object: a
+// computed copy would swallow every keystroke and Save would send the old row.
+const draft = ref<IPhotoForm>()
+const savedPayload = ref('')
 
-// UploadPhotoForm works with the comma separated tag string, IPhoto with an array
-const editedPhotoForm = computed<IPhotoForm>({
-  get: () => editedPhoto.value
-    ? {
-        ...editedPhoto.value,
-        tags: editedPhoto.value.tags.join(','),
-      }
-    : {},
-  set: (form) => {
-    if (!editedPhoto.value)
-      return
-    editedPhoto.value = {
-      ...editedPhoto.value,
-      ...form,
-      tags: form.tags
-        ? form.tags.split(',').map(tag => tag.trim()).filter(Boolean)
-        : [],
-    }
-  },
-})
+function parseTags(value?: string) {
+  return value
+    ? value.split(',').map(tag => tag.trim()).filter(Boolean)
+    : []
+}
+
+function toDraft(photo: IPhoto): IPhotoForm {
+  // UploadPhotoForm works with the comma separated tag string, IPhoto with an array
+  return {
+    ...photo,
+    tags: photo.tags.join(','),
+  }
+}
+
+const previewPhoto = computed(() => draft.value
+  ? {
+      ...draft.value,
+      tags: parseTags(draft.value.tags),
+    } as IPhoto
+  : undefined)
+
+const aiSourceUrl = computed(() => draft.value
+  ? `/photos/${photoThumbnail(draft.value)}`
+  : undefined)
+
 const isSaving = ref(false)
+const showDiscardConfirm = ref(false)
 
 const EDITABLE_FIELDS = [
   'title',
@@ -58,9 +70,9 @@ const EDITABLE_FIELDS = [
  * coordinates for anonymous visitors, and a missing key must leave the stored
  * value alone instead of clearing it.
  */
-function buildPayload(photo: IPhoto) {
+function buildPayload(photo: IPhotoForm) {
   const body: Record<string, unknown> = {
-    tags: photo.tags.join(','),
+    tags: photo.tags ?? '',
   }
 
   for (const field of EDITABLE_FIELDS) {
@@ -69,7 +81,9 @@ function buildPayload(photo: IPhoto) {
       continue
 
     body[field] = field === 'takenAt'
-      ? new Date(value as Date | string).toISOString()
+      ? value
+        ? new Date(value as Date | string).toISOString()
+        : null
       : value === ''
         ? null
         : value
@@ -78,39 +92,79 @@ function buildPayload(photo: IPhoto) {
   return body
 }
 
-watch(() => photo, (val) => {
-  if (val) {
-    editedPhoto.value = { ...val }
-  }
+function payloadOf(photo: IPhotoForm) {
+  return JSON.stringify(buildPayload(photo))
+}
+
+const isDirty = computed(() => !!draft.value && payloadOf(draft.value) !== savedPayload.value)
+
+function resetDraft(nextPhoto?: IPhoto) {
+  draft.value = nextPhoto
+    ? toDraft(nextPhoto)
+    : undefined
+  savedPayload.value = nextPhoto
+    ? payloadOf(toDraft(nextPhoto))
+    : ''
+  showDiscardConfirm.value = false
+}
+
+watch(() => photo, next => resetDraft(next), { immediate: true })
+
+watch(open, (isOpen) => {
+  if (isOpen)
+    resetDraft(photo)
 }, { immediate: true })
 
-watch(open, (val) => {
-  if (val && photo) {
-    editedPhoto.value = { ...photo }
-  }
-}, { immediate: true })
+// Closing a dirty draft asks first; the dialog keeps its own state so a stray
+// overlay click cannot throw away typed metadata.
+const dialogOpen = computed({
+  get: () => open.value ?? false,
+  set: (value) => {
+    if (value) {
+      open.value = true
+      return
+    }
+    if (isSaving.value)
+      return
+    if (isDirty.value) {
+      showDiscardConfirm.value = true
+      return
+    }
+    open.value = false
+  },
+})
+
+function discardAndClose() {
+  showDiscardConfirm.value = false
+  open.value = false
+}
 
 async function saveChanges() {
-  if (!editedPhoto.value)
+  if (!draft.value || isSaving.value)
     return
 
   try {
     isSaving.value = true
-    await $fetch(`/api/photos/${editedPhoto.value.id}`, {
+    const saved = await $fetch<SerializeObject<APIDataPhoto>>(`/api/photos/${draft.value.id}`, {
       method: 'PUT',
-      body: buildPayload(editedPhoto.value),
+      body: buildPayload(draft.value),
     })
 
-    pStore.updatePhoto(editedPhoto.value)
+    // The server trims text and normalizes tags, so store its row instead of the
+    // local draft; otherwise the dialog shows values the database never kept.
+    const persisted = deserializePhoto(saved)
+    draft.value = toDraft(persisted)
+    savedPayload.value = payloadOf(toDraft(persisted))
+    pStore.updatePhoto(persisted)
 
-    toast.success('Photo updated successfully')
+    toast.success(t('edit_photo.updated'))
 
     open.value = false
   }
   catch (error) {
     console.error(error)
-    toast.error('Failed to update photo', {
-      description: getErrorMessage(error, 'An error occurred'),
+    toast.error(t('edit_photo.update_failed'), {
+      description: getErrorMessage(error, t('edit_photo.update_failed')),
     })
   }
   finally {
@@ -120,7 +174,7 @@ async function saveChanges() {
 </script>
 
 <template>
-  <Dialog v-model:open="open">
+  <Dialog v-model:open="dialogOpen">
     <DialogTrigger v-if="$slots.default" as-child>
       <slot />
     </DialogTrigger>
@@ -131,33 +185,43 @@ async function saveChanges() {
       <div class="mx--6 px-6 overflow-y-auto">
         <section class="mb-4 relative">
           <PhotoItem
-            v-if="editedPhoto"
+            v-if="previewPhoto"
             class="min-h-60"
-            :photo="editedPhoto"
+            :photo="previewPhoto"
             :logged-in="true"
             mini
             hide-action
           />
         </section>
-        <div v-if="editedPhoto" :key="editedPhoto.id" class="pt-4 border-t">
-          <UploadPhotoForm v-model="editedPhotoForm" />
+        <div v-if="draft" :key="draft.id" class="pt-4 border-t">
+          <UploadPhotoForm v-model="draft" :ai-url="aiSourceUrl" />
         </div>
       </div>
       <DialogFooter class="flex flex-row gap-4 items-center justify-center">
-        <Button variant="outline" @click="open = false">
-          {{ $t('edit_photo.cancel') }}
-        </Button>
-        <ProButton
-          :loading="isSaving"
-          :disabled="!loggedIn"
-          @click="loggedIn && saveChanges()"
-        >
-          {{ $t('edit_photo.save_changes') }}
-        </ProButton>
+        <template v-if="showDiscardConfirm">
+          <span class="text-sm text-muted-foreground">
+            {{ $t('edit_photo.unsaved_changes') }}
+          </span>
+          <Button variant="outline" @click="showDiscardConfirm = false">
+            {{ $t('edit_photo.keep_editing') }}
+          </Button>
+          <Button variant="destructive" @click="discardAndClose">
+            {{ $t('edit_photo.discard') }}
+          </Button>
+        </template>
+        <template v-else>
+          <Button variant="outline" @click="dialogOpen = false">
+            {{ $t('edit_photo.cancel') }}
+          </Button>
+          <ProButton
+            :loading="isSaving"
+            :disabled="!loggedIn || !isDirty || isSaving"
+            @click="loggedIn && saveChanges()"
+          >
+            {{ $t('edit_photo.save_changes') }}
+          </ProButton>
+        </template>
       </DialogFooter>
     </DialogContent>
   </Dialog>
 </template>
-
-<style scoped>
-</style>

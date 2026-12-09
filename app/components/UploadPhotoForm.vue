@@ -1,5 +1,112 @@
 <script setup lang="ts">
+import type { AiImageAnalysis } from '~/utils/ai-sanitize'
+
+const props = defineProps<{
+  /** Image the AI reads: a File in the upload flow, a URL for stored photos. */
+  aiFile?: File
+  aiUrl?: string
+  aiCompress?: boolean
+}>()
+
 const photo = defineModel<IPhotoForm>({ required: true })
+
+const { config: aiConfig, selectedProvider } = useAIConfig()
+const { t } = useI18n()
+
+type AiField = 'title' | 'caption' | 'tags' | 'semanticDescription'
+
+const regenerating = ref<AiField>()
+// The buttons stay visible without a key: hiding them made the feature look
+// missing instead of misconfigured. Clicking explains what is missing.
+const canRegenerate = computed(() => aiConfig.value.enabled && !!(props.aiFile || props.aiUrl))
+const hasAiKey = computed(() => !!selectedProvider.value?.apiKey)
+
+function isRegenerating(field: AiField) {
+  return regenerating.value === field
+}
+
+async function resolveAiImage() {
+  if (props.aiFile)
+    return props.aiFile
+
+  if (!props.aiUrl)
+    throw new Error(t('field_ai.no_source'))
+
+  const blob = await fetch(props.aiUrl).then(response => response.blob())
+  return new File([blob], 'thumbnail', { type: blob.type })
+}
+
+function applyAiField(field: AiField, ai: AiImageAnalysis) {
+  switch (field) {
+    case 'title':
+      photo.value.title = ai.title
+      break
+    case 'caption':
+      photo.value.caption = ai.caption
+      break
+    case 'tags':
+      photo.value.tags = ai.tags.join(',')
+      break
+    case 'semanticDescription':
+      photo.value.semanticDescription = ai.semanticDescription
+      break
+  }
+}
+
+function hasAiValue(field: AiField, ai: AiImageAnalysis) {
+  return field === 'tags'
+    ? ai.tags.length > 0
+    : !!ai[field]
+}
+
+/**
+ * One analysis fills every AI field, so regenerating a single field costs the
+ * same request as regenerating all of them; only the clicked field is written.
+ */
+async function regenerate(field: AiField) {
+  if (!canRegenerate.value || regenerating.value)
+    return
+
+  if (!hasAiKey.value) {
+    toast.error(t('field_ai.needs_key'), {
+      description: t('field_ai.needs_key_hint'),
+    })
+    return
+  }
+
+  regenerating.value = field
+  try {
+    const image = await resolveAiImage()
+    const ai = await withRetry(
+      () => getAiImageAnalysis(image, props.aiCompress ?? false),
+      {
+        attempts: 2,
+        baseDelay: 800,
+        maxDelay: 4000,
+        shouldRetry: (error) => {
+          const status = getErrorStatus(error)
+          return status === undefined || status === 429 || status >= 500
+        },
+      },
+    )
+
+    if (!hasAiValue(field, ai)) {
+      toast.error(t('batch_tag.no_result'))
+      return
+    }
+
+    applyAiField(field, ai)
+  }
+  catch (error) {
+    console.error('AI field regeneration failed', field, error)
+    toast.error(t('upload_photo.ai_error'), {
+      description: getErrorMessage(error, t('toast.try_again')),
+    })
+  }
+  finally {
+    regenerating.value = undefined
+  }
+}
 </script>
 
 <template>
@@ -11,15 +118,54 @@ const photo = defineModel<IPhotoForm>({ required: true })
       </h3>
       <div class="gap-x-4 gap-y-1 grid grid-cols-1 lg:grid-cols-4 md:grid-cols-2">
         <div>
-          <Label class="text-sm font-medium">{{ $t('basic_info.photo_title') }}</Label>
+          <div class="flex gap-1 items-center justify-between">
+            <Label class="text-sm font-medium">{{ $t('basic_info.photo_title') }}</Label>
+            <TooltipIconButton
+              v-if="canRegenerate"
+              icon="i-lucide-sparkles"
+              :label="hasAiKey ? $t('field_ai.regenerate') : $t('field_ai.needs_key')"
+              variant="ghost"
+              size="icon"
+              class="h-6 w-6"
+              :loading="isRegenerating('title')"
+              :disabled="!!regenerating"
+              @click="regenerate('title')"
+            />
+          </div>
           <Input v-model="photo.title" />
         </div>
         <div>
-          <Label class="text-sm font-medium">{{ $t('basic_info.description') }}</Label>
+          <div class="flex gap-1 items-center justify-between">
+            <Label class="text-sm font-medium">{{ $t('basic_info.description') }}</Label>
+            <TooltipIconButton
+              v-if="canRegenerate"
+              icon="i-lucide-sparkles"
+              :label="hasAiKey ? $t('field_ai.regenerate') : $t('field_ai.needs_key')"
+              variant="ghost"
+              size="icon"
+              class="h-6 w-6"
+              :loading="isRegenerating('caption')"
+              :disabled="!!regenerating"
+              @click="regenerate('caption')"
+            />
+          </div>
           <Input v-model="photo.caption" />
         </div>
         <div class="lg:col-span-2">
-          <Label class="text-sm font-medium">{{ $t('basic_info.tags') }}</Label>
+          <div class="flex gap-1 items-center justify-between">
+            <Label class="text-sm font-medium">{{ $t('basic_info.tags') }}</Label>
+            <TooltipIconButton
+              v-if="canRegenerate"
+              icon="i-lucide-sparkles"
+              :label="hasAiKey ? $t('field_ai.regenerate') : $t('field_ai.needs_key')"
+              variant="ghost"
+              size="icon"
+              class="h-6 w-6"
+              :loading="isRegenerating('tags')"
+              :disabled="!!regenerating"
+              @click="regenerate('tags')"
+            />
+          </div>
           <TagsInputString v-model="photo.tags">
             <TagsInputItem v-for="tag in (photo.tags ? photo.tags.split(',') : []) || []" :key="tag" :value="tag">
               <TagsInputItemText />
@@ -29,7 +175,20 @@ const photo = defineModel<IPhotoForm>({ required: true })
           </TagsInputString>
         </div>
         <div class="lg:col-span-4">
-          <Label class="text-sm font-medium">{{ $t('basic_info.semantic_description') }}</Label>
+          <div class="flex gap-1 items-center justify-between">
+            <Label class="text-sm font-medium">{{ $t('basic_info.semantic_description') }}</Label>
+            <TooltipIconButton
+              v-if="canRegenerate"
+              icon="i-lucide-sparkles"
+              :label="hasAiKey ? $t('field_ai.regenerate') : $t('field_ai.needs_key')"
+              variant="ghost"
+              size="icon"
+              class="h-6 w-6"
+              :loading="isRegenerating('semanticDescription')"
+              :disabled="!!regenerating"
+              @click="regenerate('semanticDescription')"
+            />
+          </div>
           <Textarea v-model="photo.semanticDescription" class="py-1 min-h-12" />
         </div>
       </div>

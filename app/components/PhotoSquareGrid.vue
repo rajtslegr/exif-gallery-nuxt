@@ -10,14 +10,6 @@ const { photos, loading, limit = 36 } = defineProps<{
 function photoLabel(photo: IPhoto) {
   return photo.semanticDescription || photo.caption || photo.title || photo.fileName || 'Photo'
 }
-
-// Grid tiles are ~400px, so the thumbnail is always the cheapest sharp-enough source
-function photoSrc(photo: IPhoto) {
-  const path = photo.thumbnail || photo.webp || photo.jpeg || photo.avif
-  if (!path)
-    throw new Error('Photo has no Image File')
-  return path
-}
 </script>
 
 <template>
@@ -34,7 +26,7 @@ function photoSrc(photo: IPhoto) {
           class="outline-none h-full w-full block ring-primary focus-visible:ring-2"
         >
           <img
-            :src="`/photos/${photoSrc(photo)}`"
+            :src="`/photos/${photoThumbnail(photo)}`"
             class="h-full w-full block object-contain"
             alt=""
             :loading="index < 6 ? 'eager' : 'lazy'"

@@ -36,6 +36,16 @@ const compressLoading = computed(() =>
   || props.compressFile?.thumbnail === 'loading',
 )
 
+// Per-field AI regeneration reads the same image as the bulk analysis: the
+// compressed thumbnail when there is one, the original otherwise.
+const aiFile = computed(() => {
+  const thumbnail = props.compressFile?.thumbnail
+  return thumbnail instanceof File
+    ? thumbnail
+    : props.file
+})
+const aiCompress = computed(() => !(props.compressFile?.thumbnail instanceof File))
+
 let viewer: Viewer | undefined
 const viewerRef = ref<HTMLElement>()
 
@@ -150,7 +160,7 @@ onUnmounted(() => {
     </div>
     <CollapsibleContent>
       <div class="pt-4 border-t">
-        <UploadPhotoForm v-model="photo" />
+        <UploadPhotoForm v-model="photo" :ai-file="aiFile" :ai-compress="aiCompress" />
       </div>
     </CollapsibleContent>
   </Collapsible>

@@ -13,6 +13,11 @@ const links = computed(() => [
     to: localePath('/admin/upload'),
     tooltip: t('header.admin_upload'),
   },
+  {
+    icon: 'i-lucide-settings',
+    to: localePath('/admin/settings'),
+    tooltip: t('header.admin_settings'),
+  },
 ])
 </script>
 

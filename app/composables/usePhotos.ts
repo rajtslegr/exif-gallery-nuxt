@@ -110,15 +110,25 @@ export async function usePhoto(id: MaybeRef<string>) {
 export function useDeletePhoto() {
   const { t } = useI18n()
   const deletingPhoto = ref<string>()
-  async function deletePhoto(id: string) {
+  // Returns whether the row is really gone: callers must not drop it from the UI
+  // when the request failed, otherwise the list hides a photo that still exists.
+  async function deletePhoto(id: string): Promise<boolean> {
     deletingPhoto.value = id
-    await $fetch(`/api/photos/${id}`, { method: 'DELETE' }).then(() => {
+    try {
+      await $fetch(`/api/photos/${id}`, { method: 'DELETE' })
       toast.success(t('toast.delete_success'))
-    }).catch((e) => {
-      toast.error('An error occurred', { description: e.message || 'Please try again' })
-    }).finally(() => {
-      deletingPhoto.value = ''
-    })
+      return true
+    }
+    catch (error) {
+      console.error('Failed to delete photo', id, error)
+      toast.error(t('toast.delete_failed'), {
+        description: getErrorMessage(error, t('toast.try_again')),
+      })
+      return false
+    }
+    finally {
+      deletingPhoto.value = undefined
+    }
   }
   return { deletingPhoto, deletePhoto }
 }

@@ -43,8 +43,10 @@ const lensLink = computed(() => {
 
 const { deletingPhoto, deletePhoto: _deletePhoto } = useDeletePhoto()
 const showDeletePopover = ref(false)
-function deletePhoto(id: string) {
-  _deletePhoto(id).then(() => emit('deleted', id)).finally(() => showDeletePopover.value = false)
+async function deletePhoto(id: string) {
+  if (await _deletePhoto(id))
+    emit('deleted', id)
+  showDeletePopover.value = false
 }
 </script>
 

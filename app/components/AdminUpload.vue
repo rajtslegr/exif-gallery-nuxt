@@ -12,6 +12,7 @@ interface FileEntry {
 }
 
 const { loggedIn } = useUserSession()
+const { t } = useI18n()
 
 let fileId = 0
 
@@ -21,6 +22,52 @@ const uploadLoading = ref(false)
 
 const { config: uploadConfig } = useUploadConfig()
 const { config: aiConfig } = useAIConfig()
+
+// Compression (AVIF especially) takes minutes, so leaving the page while files
+// are staged silently throws that work away. Both the browser close and the
+// in-app navigation go through the same check.
+function hasPendingFiles() {
+  return files.value.length > 0
+}
+
+function onBeforeUnload(event: BeforeUnloadEvent) {
+  if (!hasPendingFiles())
+    return
+  event.preventDefault()
+  event.returnValue = ''
+}
+
+onMounted(() => window.addEventListener('beforeunload', onBeforeUnload))
+onUnmounted(() => window.removeEventListener('beforeunload', onBeforeUnload))
+
+const router = useRouter()
+const pendingPath = ref<string>()
+let allowLeave = false
+
+const leaveOpen = computed({
+  get: () => !!pendingPath.value,
+  set: (value) => {
+    if (!value)
+      pendingPath.value = undefined
+  },
+})
+
+onBeforeRouteLeave((to) => {
+  if (!hasPendingFiles() || allowLeave)
+    return true
+  pendingPath.value = to.fullPath
+  return false
+})
+
+async function leavePage() {
+  const path = pendingPath.value
+  pendingPath.value = undefined
+  if (!path)
+    return
+  allowLeave = true
+  await router.push(path)
+  allowLeave = false
+}
 
 function setFile(fileEntry: FileEntry) {
   const index = files.value.findIndex(f => f.id === fileEntry.id)
@@ -83,7 +130,7 @@ async function upload(fileEntry: FileEntry) {
     }))
 
     if (response.success) {
-      toast.success(`Uploaded ${fileEntry.photo.title || ''}`, { description: fileEntry.file.name })
+      toast.success(t('upload_photo.uploaded', { title: fileEntry.photo.title || fileEntry.file.name }))
       const index = files.value.findIndex(f => f.id === fileEntry.id)
       if (index !== -1) {
         files.value.splice(index, 1)
@@ -91,15 +138,17 @@ async function upload(fileEntry: FileEntry) {
       photosStore.clear()
     }
     else {
-      toast.error('Upload failed', { description: 'Please try again' })
+      toast.error(t('upload_photo.upload_failed'), {
+        description: t('toast.try_again'),
+      })
       fileEntry.uploadLoading = false
       setFile(fileEntry)
     }
   }
   catch (error) {
     console.error(error)
-    toast.error('Upload failed', {
-      description: getErrorMessage(error, 'Upload failed'),
+    toast.error(t('upload_photo.upload_failed'), {
+      description: getErrorMessage(error, t('toast.try_again')),
     })
     fileEntry.uploadLoading = false
     setFile(fileEntry)
@@ -318,4 +367,21 @@ function closeFile(id: number) {
       @close="closeFile(file.id)"
     />
   </div>
+
+  <Dialog v-model:open="leaveOpen">
+    <DialogContent class="max-w-md">
+      <DialogHeader>
+        <DialogTitle>{{ $t('upload_photo.leave_title') }}</DialogTitle>
+        <DialogDescription>{{ $t('upload_photo.leave_desc') }}</DialogDescription>
+      </DialogHeader>
+      <DialogFooter class="flex flex-row gap-2 justify-end">
+        <Button variant="outline" @click="leaveOpen = false">
+          {{ $t('upload_photo.leave_stay') }}
+        </Button>
+        <Button variant="destructive" @click="leavePage">
+          {{ $t('upload_photo.leave_leave') }}
+        </Button>
+      </DialogFooter>
+    </DialogContent>
+  </Dialog>
 </template>
