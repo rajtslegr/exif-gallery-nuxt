@@ -62,7 +62,7 @@
     "@nuxt/eslint": "1.17.0",
     "@nuxt/fonts": "1.2.2",
     "@nuxtjs/color-mode": "4.2.0",
-    "@nuxtjs/i18n": "10.7.0",
+    "@nuxtjs/i18n": "10.8.0",
     "@types/node": "26.6.11",
     "@unocss/eslint-plugin": "66.13.0",
     "@unocss/nuxt": "66.13.0",
