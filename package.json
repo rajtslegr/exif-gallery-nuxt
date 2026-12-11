@@ -58,7 +58,7 @@
     "@antfu/eslint-config": "10.0.0",
     "@iconify-json/lucide": "1.2.165",
     "@iconify-json/radix-icons": "1.2.6",
-    "@iconify-json/simple-icons": "1.2.105",
+    "@iconify-json/simple-icons": "1.2.106",
     "@nuxt/eslint": "1.17.0",
     "@nuxt/fonts": "1.2.2",
     "@nuxtjs/color-mode": "4.1.0",
