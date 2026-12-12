@@ -46,7 +46,7 @@
     "nuxt-auth-utils": "0.6.2",
     "p-limit": "7.3.3",
     "pinia": "4.1.0",
-    "reka-ui": "2.11.0",
+    "reka-ui": "2.12.0",
     "tailwind-merge": "3.7.3",
     "vee-validate": "4.15.1",
     "viewerjs": "1.15.2",
