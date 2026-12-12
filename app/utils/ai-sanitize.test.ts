@@ -22,6 +22,10 @@ describe('extractAiJson', () => {
       title: 'Cat {in} hat',
     })
   })
+
+  it('throws a readable error instead of a raw SyntaxError', () => {
+    expect(() => extractAiJson('Sorry, I cannot analyze this image.')).toThrow('No JSON object')
+  })
 })
 
 describe('sanitizeAiAnalysis', () => {
@@ -84,6 +88,13 @@ describe('sanitizeAiAnalysis', () => {
       ],
     })
     expect(result.tags).toEqual(['sunset', 'golden hour'])
+  })
+
+  it('never emits a comma, so the server cannot split a tag in two', () => {
+    const result = sanitizeAiAnalysis({
+      tags: ['cat, dog', 'red, sunset', 'night'],
+    })
+    expect(result.tags).toEqual(['cat dog', 'red sunset', 'night'])
   })
 
   it('normalizes newlines in text fields', () => {

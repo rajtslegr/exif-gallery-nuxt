@@ -26,4 +26,11 @@ describe('parseTagNames', () => {
   it('normalizes case, a leading hash and trailing punctuation', () => {
     expect(parseTagNames('Sunset., #Sunset, GOLDEN  HOUR')).toEqual(['sunset', 'golden hour'])
   })
+
+  it('does not leave a trailing space when a long name is capped', () => {
+    const long = `${'a'.repeat(63)} b`
+    expect(parseTagNames(long)).toEqual([
+      'a'.repeat(63),
+    ])
+  })
 })

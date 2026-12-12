@@ -11,7 +11,10 @@ function normalizeTagName(name: string) {
     .replace(/[\s,.;:!?]+$/g, '')
     .replace(/\s+/g, ' ')
     .toLowerCase()
+    // Cap last, then trim again: a cut that lands mid-name can leave a trailing
+    // space, which would miss the matching row
     .slice(0, MAX_TAG_NAME_LENGTH)
+    .trim()
 }
 
 /**

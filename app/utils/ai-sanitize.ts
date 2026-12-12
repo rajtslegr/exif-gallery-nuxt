@@ -1,6 +1,8 @@
 export const AI_TITLE_MAX = 20
 export const AI_CAPTION_MAX = 60
 export const AI_TAGS_MAX = 3
+// Must match MAX_TAG_NAME_LENGTH in server/utils/tag-names.ts
+const AI_TAG_MAX = 64
 
 export interface AiImageAnalysis {
   title: string
@@ -111,7 +113,7 @@ function findObjectEnd(text: string, start: number): number | undefined {
 /**
  * Extract the first object that actually parses. Models emit trailing commas,
  * second objects and braces in prose; a greedy regex spans them into invalid JSON
- * and loses a whole analysis.
+ * and loses a whole analysis. Throws when the reply holds no parsable object.
  */
 export function extractAiJson(text: string): unknown {
   const dropTrailingCommas = (json: string) => json.replace(/,(\s*[}\]])/g, '$1')
@@ -129,7 +131,7 @@ export function extractAiJson(text: string): unknown {
     }
   }
 
-  return JSON.parse(dropTrailingCommas(text))
+  throw new Error('No JSON object in AI response')
 }
 
 /**
@@ -139,9 +141,14 @@ export function extractAiJson(text: string): unknown {
 export function normalizeAiTag(tag: string) {
   return cleanUpAiTextResponse(tag)
     .replace(/^#+/, '')
+    // Commas are the separator parseTagNames splits on: keeping one would let the
+    // server save more than AI_TAGS_MAX tags
+    .replace(/,/g, ' ')
     .replace(/[\s,.;:!?]+$/g, '')
     .replace(/\s+/g, ' ')
     .toLowerCase()
+    .slice(0, AI_TAG_MAX)
+    .trim()
 }
 
 /**
