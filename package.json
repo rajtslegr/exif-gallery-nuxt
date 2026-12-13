@@ -63,7 +63,7 @@
     "@nuxt/fonts": "1.2.2",
     "@nuxtjs/color-mode": "4.2.0",
     "@nuxtjs/i18n": "10.8.0",
-    "@types/node": "26.6.11",
+    "@types/node": "26.6.12",
     "@unocss/eslint-plugin": "66.13.0",
     "@unocss/nuxt": "66.13.0",
     "drizzle-kit": "0.31.11",
