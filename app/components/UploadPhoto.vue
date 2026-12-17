@@ -7,6 +7,7 @@ const props = defineProps<{
   file: File
   compressFile?: compressFiles
   aiLoading?: boolean
+  processLoading: boolean
   uploadLoading?: boolean
 }>()
 
@@ -141,7 +142,7 @@ onUnmounted(() => {
         <ProButton
           variant="outline"
           class="w-fit"
-          :disabled="aiLoading || compressLoading || !loggedIn"
+          :disabled="aiLoading || compressLoading || processLoading || !loggedIn"
           :loading="uploadLoading"
           @click="loggedIn && emit('upload')"
         >

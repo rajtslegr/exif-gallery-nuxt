@@ -46,8 +46,41 @@ export interface compressFiles {
 
 export type CompressKeys = keyof compressFiles
 
+const extensionMimeTypes: Record<string, string> = {
+  avif: 'image/avif',
+  jpeg: 'image/jpeg',
+  jpg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp',
+}
+
+export function normalizeImageFile(file: File): File {
+  if (file.type)
+    return file
+
+  const extension = file.name.split('.').pop()?.toLowerCase()
+  const type = extension ? extensionMimeTypes[extension] : undefined
+  if (!type)
+    return file
+
+  return new File([file], file.name, {
+    type,
+    lastModified: file.lastModified,
+  })
+}
+
+// Never upload a successful subset after another requested variant failed.
+// An incomplete set resets to the deliberate complete-original fallback.
+export function getCompleteCompressedFiles(files: compressFiles | undefined): compressFiles | undefined {
+  if (!files || !Object.values(files).every(file => file instanceof File))
+    return undefined
+  return files
+}
+
 async function decode(file: File): Promise<ImageData> {
-  return decodeWorkerPool.addTask({ file })
+  return decodeWorkerPool.addTask({
+    file: normalizeImageFile(file),
+  })
 }
 
 async function encode(imageData: ImageData, filename: string, options?: CompressOptions): Promise<File> {
@@ -66,15 +99,38 @@ export async function compressImageMultiResult(
 ): Promise<compressFiles> {
   const imageData = await decode(file)
   const results: compressFiles = {}
-  const encodeTask = (Object.entries(options) as [CompressKeys, CompressOptions | true][]).map(async ([type, option]) => {
+  const entries = Object.entries(options) as [CompressKeys, CompressOptions | boolean][]
+  const encodeTasks = entries.map(async ([type, option]) => {
     if (!option)
       return
-    const result = await encode(imageData, file.name, option === true
-      ? { target: type }
-      : option)
-    results[type] = result
-    await completeCallback?.(type, result)
+    try {
+      const result = await encode(imageData, file.name, option === true
+        ? { target: type }
+        : option)
+      results[type] = result
+      await completeCallback?.(type, result)
+    }
+    catch (error) {
+      const message = error instanceof Error
+        ? error.message
+        : String(error)
+      throw new Error(`Failed to encode ${type} variant: ${message}`)
+    }
   })
-  await Promise.allSettled(encodeTask)
+  const encodeResults = await Promise.allSettled(encodeTasks)
+  const failures = encodeResults.flatMap((result, index) => {
+    if (result.status === 'fulfilled')
+      return []
+    const type = entries[index]?.[0]
+    return [
+      { type, error: result.reason as unknown },
+    ]
+  })
+  if (failures.length > 0) {
+    throw new AggregateError(
+      failures.map(({ error }) => error),
+      `Failed to encode image variants: ${failures.map(({ type }) => type).join(', ')}`,
+    )
+  }
   return results
 }

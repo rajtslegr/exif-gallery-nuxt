@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { SerializeObject } from 'nitropack'
+import { defaultWindow } from '@vueuse/core'
 import { usePhotosStore } from '~/stores/photos'
 
 const { loggedIn } = useUserSession()
@@ -13,7 +14,7 @@ const params = computed(() => ({
 
 const { photos, hasMore, loadMore, loading } = usePhotosInfinite(params, LIMIT)
 
-useInfiniteScroll(window, loadMore, {
+useInfiniteScroll(defaultWindow, loadMore, {
   distance: 320,
   canLoadMore: () => hasMore.value,
 })

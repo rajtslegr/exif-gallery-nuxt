@@ -10,6 +10,7 @@ export interface NavigationContext {
     lens?: string
     orderBy?: string
     order?: string
+    search?: string
   }
 }
 
@@ -32,6 +33,14 @@ export const useNavigationStore = defineStore('navigation', () => {
 
   // Local state, not persisted
   const loading = ref(false)
+  let contextVersion = 0
+  let latestRequest = 0
+
+  function invalidatePendingRequest() {
+    contextVersion++
+    latestRequest++
+    loading.value = false
+  }
 
   // Set the browsing context
   function setContext(
@@ -40,6 +49,7 @@ export const useNavigationStore = defineStore('navigation', () => {
     initialHasMore: boolean,
     initialLimit: number,
   ) {
+    invalidatePendingRequest()
     context.value = navContext
     photoIds.value = initialPhotos.map(p => p.id)
     hasMore.value = initialHasMore
@@ -49,6 +59,7 @@ export const useNavigationStore = defineStore('navigation', () => {
 
   // Clear the context
   function clearContext() {
+    invalidatePendingRequest()
     context.value = null
     photoIds.value = []
     hasMore.value = false
@@ -105,7 +116,10 @@ export const useNavigationStore = defineStore('navigation', () => {
 
     // Needs to load more
     if (hasMore.value) {
+      const requestContextVersion = contextVersion
       await loadMorePhotos()
+      if (requestContextVersion !== contextVersion)
+        return null
       return photoIds.value[index + 1] ?? null
     }
 
@@ -114,34 +128,50 @@ export const useNavigationStore = defineStore('navigation', () => {
 
   // Load more photos
   async function loadMorePhotos(): Promise<void> {
-    if (loading.value || !hasMore.value || !context.value)
+    const targetContext = context.value
+    if (loading.value || !hasMore.value || !targetContext)
       return
+
+    const request = ++latestRequest
+    const requestContextVersion = contextVersion
+    const requestParams = { ...targetContext.params }
+    const requestLimit = limit.value
+    const requestOffset = offset.value
+    const isStale = () => request !== latestRequest
+      || requestContextVersion !== contextVersion
 
     loading.value = true
 
     try {
       const response = await $fetch('/api/photos', {
         params: {
-          ...context.value.params,
-          limit: limit.value,
-          offset: offset.value,
+          ...requestParams,
+          limit: requestLimit,
+          offset: requestOffset,
         },
       })
+
+      if (isStale())
+        return
 
       const newPhotos = (response.data as unknown as SerializeObject<APIDataPhoto>[]).map(deserializePhoto)
 
       hasMore.value = response.hasMore
       photoIds.value.push(...newPhotos.map(p => p.id))
-      offset.value += newPhotos.length
+      offset.value = requestOffset + newPhotos.length
     }
     catch (error) {
+      if (isStale())
+        return
+
       console.error('Failed to load more photos:', error)
       toast.error('Failed to load', {
         description: getErrorMessage(error, 'Could not load more photos'),
       })
     }
     finally {
-      loading.value = false
+      if (request === latestRequest)
+        loading.value = false
     }
   }
 

@@ -73,6 +73,29 @@ describe('buildRssFeed', () => {
     expect(xml).toContain('Image-x-thumbnail.jpg')
   })
 
+  it('keeps the pathname and mime type on the same selected variant', () => {
+    const xml = feed({
+      webp: null,
+      jpeg: 'Image-x.jpg',
+      avif: 'Image-x.avif',
+    })
+    expect(xml).toContain('url="https://photos.test/photos/Image-x.jpg" type="image/jpeg"')
+    expect(xml).not.toContain('url="https://photos.test/photos/Image-x.jpg" type="image/avif"')
+  })
+
+  it('uses the actual png pathname extension for mime fallbacks', () => {
+    const jpegFallback = feed({ webp: null, jpeg: 'Image-x.png' })
+    const thumbnailFallback = feed({ webp: null, thumbnail: 'Image-x-thumbnail.png' })
+
+    expect(jpegFallback).toContain('url="https://photos.test/photos/Image-x.png" type="image/png"')
+    expect(thumbnailFallback).toContain('url="https://photos.test/photos/Image-x-thumbnail.png" type="image/png"')
+  })
+
+  it('names avif when it is the selected fallback', () => {
+    const xml = feed({ webp: null, avif: 'Image-x.avif' })
+    expect(xml).toContain('url="https://photos.test/photos/Image-x.avif" type="image/avif"')
+  })
+
   it('publishes the taken time in rfc 822', () => {
     expect(feed()).toContain('<pubDate>Wed, 01 May 2024 10:00:00 GMT</pubDate>')
   })

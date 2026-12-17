@@ -23,4 +23,12 @@ logs
 .env.*
 !.env.example
 
+# Credentials and private keys
+*.pem
+*.key
+secrets/
+credentials.json
+service-account*.json
+.ssh/
+
 .wrangler

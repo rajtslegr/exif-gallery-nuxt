@@ -99,26 +99,33 @@ export function usePhotoNavigation(photoId: MaybeRef<string>) {
 // Helper for list pages: set up the navigation context
 export function useNavigationSetup(
   type: NavigationType,
-  params: NavigationContext['params'],
+  params: MaybeRef<NavigationContext['params']>,
   photos: Ref<IPhoto[]>,
   hasMore: Ref<boolean>,
   limit: number,
 ) {
   const navStore = useNavigationStore()
+  const paramsValue = computed(() => {
+    const value = toValue(params)
+    return value
+      ? { ...value }
+      : undefined
+  })
 
   function setupNavigation() {
     navStore.setContext(
-      { type, params },
+      { type, params: paramsValue.value },
       photos.value,
       hasMore.value,
       limit,
     )
   }
 
-  // Refresh the context when a page is appended or hasMore flips. Watching the
-  // length (not the whole list, deeply) keeps scrolling from re-serialising the
-  // id array into session storage on every mutation of every photo object.
+  // Refresh the context when a page is appended, hasMore flips, or the browsing
+  // params change. Watching the length (not the whole list, deeply) keeps
+  // scrolling from re-serialising the id array on every photo object mutation.
   watch([
+    paramsValue,
     () => photos.value.length,
     hasMore,
   ], () => {

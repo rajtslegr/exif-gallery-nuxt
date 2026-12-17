@@ -22,16 +22,30 @@ export interface FeedOptions {
   photos: FeedPhoto[]
 }
 
-function imagePath(photo: FeedPhoto) {
-  return photo.webp || photo.jpeg || photo.avif || photo.thumbnail
+const IMAGE_MIME_TYPES: Record<string, string> = {
+  avif: 'image/avif',
+  jpeg: 'image/jpeg',
+  jpg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp',
 }
 
-function imageMime(photo: FeedPhoto) {
+function withPathMime(path: string, fallbackMime: string) {
+  const extension = path.split(/[?#]/)[0]?.split('.').pop()?.toLowerCase()
+  const mime = extension ? IMAGE_MIME_TYPES[extension] : undefined
+  return { path, mime: mime ?? fallbackMime }
+}
+
+function imageVariant(photo: FeedPhoto) {
   if (photo.webp)
-    return 'image/webp'
+    return withPathMime(photo.webp, 'image/webp')
+  if (photo.jpeg)
+    return withPathMime(photo.jpeg, 'image/jpeg')
   if (photo.avif)
-    return 'image/avif'
-  return 'image/jpeg'
+    return withPathMime(photo.avif, 'image/avif')
+  if (photo.thumbnail)
+    return withPathMime(photo.thumbnail, 'image/jpeg')
+  return null
 }
 
 function toRfc822(value: Date | null | undefined) {
@@ -48,9 +62,9 @@ export function buildRssFeed({ origin, title, description, photos }: FeedOptions
   const items = photos.map((photo) => {
     const link = `${origin}/p/${photo.id}`
     const name = photo.title || photo.fileName
-    const path = imagePath(photo)
-    const imageUrl = path
-      ? `${origin}/photos/${path}`
+    const image = imageVariant(photo)
+    const imageUrl = image
+      ? `${origin}/photos/${image.path}`
       : null
 
     // Escaped once as a whole below, so the parts stay raw here
@@ -68,8 +82,8 @@ export function buildRssFeed({ origin, title, description, photos }: FeedOptions
       `      <guid isPermaLink="true">${escapeXml(link)}</guid>`,
       `      <pubDate>${toRfc822(photo.takenAt ?? photo.createdAt)}</pubDate>`,
       `      <description>${escapeXml(body)}</description>`,
-      imageUrl
-        ? `      <enclosure url="${escapeXml(imageUrl)}" type="${imageMime(photo)}" length="0" />`
+      image && imageUrl
+        ? `      <enclosure url="${escapeXml(imageUrl)}" type="${image.mime}" length="0" />`
         : '',
       ...photo.tags.map(tag => `      <category>${escapeXml(tag)}</category>`),
       '    </item>',

@@ -25,39 +25,59 @@ export function usePhotosInfinite(params?: MaybeRef<{
   // loading lives outside the store to avoid SSR state leaking
   const loading = ref(false)
   const error = ref()
+  let latestRequest = 0
 
   const loadMore = async () => {
-    if (loading.value || !state.value.hasMore.value)
+    const targetState = state.value
+    const targetKey = key.value
+    if (loading.value || !targetState.hasMore.value)
       return
 
+    const request = ++latestRequest
+    const requestParams = { ...paramsValue.value }
+    const offset = targetState.photos.value.length
+    const isStale = () => request !== latestRequest
+      || key.value !== targetKey
+      || state.value !== targetState
+
     error.value = undefined
+    loading.value = true
 
     try {
-      loading.value = true
       const response = await $fetch('/api/photos', {
         params: {
-          ...paramsValue.value,
+          ...requestParams,
           limit,
-          offset: state.value.photos.value.length,
+          offset,
         },
       })
 
-      state.value.hasMore.value = response.hasMore
-      state.value.photos.value.push(...response.data.map(deserializePhoto))
+      if (isStale())
+        return
+
+      targetState.hasMore.value = response.hasMore
+      targetState.photos.value.push(...response.data.map(deserializePhoto))
     }
     catch (error) {
+      if (isStale())
+        return
+
       console.error(error)
       toast.error('An error occurred', {
         description: getErrorMessage(error, 'Failed to get photos'),
       })
     }
     finally {
-      loading.value = false
+      if (request === latestRequest)
+        loading.value = false
     }
   }
 
-  // Switch state and reload when the key (sorting) changes
+  // Switch state and reload when the key (sorting) changes. Invalidate the old
+  // request before starting the new key so its loading flag cannot block it.
   watch(key, (newKey) => {
+    latestRequest++
+    loading.value = false
     state.value = pStore.getState(newKey)
     if (state.value.photos.value.length === 0)
       loadMore()
@@ -107,6 +127,22 @@ export async function usePhoto(id: MaybeRef<string>) {
   }
 }
 
+function hasConfirmedPhotoDeletion(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null || !('data' in error))
+    return false
+
+  // Ofetch exposes Nitro's response body as data; createError's payload is
+  // nested inside that body's own data property.
+  const body: unknown = error.data
+  if (typeof body !== 'object' || body === null || !('data' in body))
+    return false
+
+  const outcome: unknown = body.data
+  return typeof outcome === 'object' && outcome !== null
+    && 'photoDeleted' in outcome
+    && outcome.photoDeleted === true
+}
+
 export function useDeletePhoto() {
   const { t } = useI18n()
   const deletingPhoto = ref<string>()
@@ -120,11 +156,12 @@ export function useDeletePhoto() {
       return true
     }
     catch (error) {
+      const photoDeleted = hasConfirmedPhotoDeletion(error)
       console.error('Failed to delete photo', id, error)
       toast.error(t('toast.delete_failed'), {
         description: getErrorMessage(error, t('toast.try_again')),
       })
-      return false
+      return photoDeleted
     }
     finally {
       deletingPhoto.value = undefined

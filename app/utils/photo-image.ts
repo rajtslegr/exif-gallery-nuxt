@@ -1,8 +1,19 @@
 export interface PhotoVariants {
-  thumbnail?: string
-  webp?: string
-  jpeg?: string
-  avif?: string
+  thumbnail?: string | null
+  webp?: string | null
+  jpeg?: string | null
+  avif?: string | null
+}
+
+/**
+ * Full-size image for detail rendering, SEO, and preloading. Keep each
+ * consumer's existing full-size preference, with thumbnail always last.
+ */
+export function photoImage(photo: PhotoVariants, preferredFormat: 'jpeg' | 'webp' = 'jpeg') {
+  const fullSizePath = preferredFormat === 'webp'
+    ? photo.webp || photo.jpeg || photo.avif
+    : photo.jpeg || photo.webp || photo.avif
+  return fullSizePath || photo.thumbnail || undefined
 }
 
 /**

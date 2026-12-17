@@ -23,7 +23,7 @@ const emit = defineEmits<{ loaded: [] }>()
       <source v-if="photo.avif" :srcset="`/photos/${photo.avif}`" type="image/avif">
       <source v-if="photo.webp" :srcset="`/photos/${photo.webp}`" type="image/webp">
       <img
-        :src="`/photos/${photo.jpeg || photo.webp || photo.avif}`"
+        :src="`/photos/${photoImage(photo)}`"
         class="m-auto h-full object-contain"
         :fetchpriority="priority ? 'high' : undefined"
         :alt="fullscreen ? (photo.semanticDescription || photo.caption || photo.title || '') : ''"

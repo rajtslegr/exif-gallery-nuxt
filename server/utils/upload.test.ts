@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { hasImageSignature, MAX_FILE_BYTES, parseFormDate, toPhotoFileName } from './upload'
+import { hasImageSignature, MAX_FILE_BYTES, parseFormDate, parseFormNumber, toPhotoFileName, validateUploadImage } from './upload'
 
 function fileWithBytes(name: string, bytes: number[], type = 'image/jpeg') {
   return new File([
@@ -97,6 +97,49 @@ describe('hasImageSignature', () => {
   })
 })
 
+describe('validateUploadImage', () => {
+  it('derives a safe extension from the detected format instead of the filename', async () => {
+    const file = fileWithBytes('../avatar.php', [0xFF, 0xD8, 0xFF, 0xE0])
+    await expect(validateUploadImage(file, 'jpeg')).resolves.toEqual({
+      format: 'jpeg',
+      extension: 'jpg',
+    })
+  })
+
+  it('allows a PNG original in the JPEG fallback variant', async () => {
+    const png = [
+      0x89,
+      0x50,
+      0x4E,
+      0x47,
+      0x0D,
+      0x0A,
+      0x1A,
+      0x0A,
+    ]
+    const file = fileWithBytes('avatar.png', png, 'image/png')
+    await expect(validateUploadImage(file, 'jpeg')).resolves.toEqual({
+      format: 'png',
+      extension: 'png',
+    })
+  })
+
+  it('rejects a MIME type that does not match the file signature', async () => {
+    const file = fileWithBytes('avatar.webp', [0xFF, 0xD8, 0xFF, 0xE0], 'image/webp')
+    await expect(validateUploadImage(file, 'webp')).rejects.toThrow('declares image/webp but contains jpeg data')
+  })
+
+  it('rejects a valid image submitted as the wrong variant', async () => {
+    const file = fileWithBytes('avatar.jpg', [0xFF, 0xD8, 0xFF, 0xE0])
+    await expect(validateUploadImage(file, 'webp')).rejects.toThrow('cannot be used as the webp variant')
+  })
+
+  it('rejects unsupported declared formats even with a valid signature', async () => {
+    const file = fileWithBytes('avatar.gif', [0xFF, 0xD8, 0xFF, 0xE0], 'image/gif')
+    await expect(validateUploadImage(file, 'jpeg')).rejects.toThrow('unsupported MIME type "image/gif"')
+  })
+})
+
 describe('parseFormDate', () => {
   it('parses an iso string', () => {
     expect(parseFormDate('2024-05-01T10:00:00.000Z')?.toISOString()).toBe('2024-05-01T10:00:00.000Z')
@@ -109,6 +152,26 @@ describe('parseFormDate', () => {
 
   it('returns null instead of an invalid date', () => {
     expect(parseFormDate('not a date')).toBeNull()
+  })
+
+  it('accepts millisecond timestamps from older clients, including zero', () => {
+    expect(parseFormDate('0')?.toISOString()).toBe('1970-01-01T00:00:00.000Z')
+    expect(parseFormDate('1714559600000')?.getTime()).toBe(1714559600000)
+  })
+})
+
+describe('parseFormNumber', () => {
+  it('preserves numeric zero', () => {
+    expect(parseFormNumber('0')).toBe(0)
+    expect(parseFormNumber('-0')).toBe(-0)
+  })
+
+  it('parses finite numbers and rejects missing or invalid values', () => {
+    expect(parseFormNumber('1.25')).toBe(1.25)
+    expect(parseFormNumber(null)).toBeNull()
+    expect(parseFormNumber('')).toBeNull()
+    expect(parseFormNumber('not a number')).toBeNull()
+    expect(parseFormNumber('Infinity')).toBeNull()
   })
 })
 

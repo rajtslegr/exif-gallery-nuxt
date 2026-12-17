@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import type { CompressMultiResultOption } from '~/utils/compress'
+import type { CompressKeys, CompressMultiResultOption } from '~/utils/compress'
 import pLimit from 'p-limit'
+import { getCompleteCompressedFiles, normalizeImageFile } from '~/utils/compress'
 
 interface FileEntry {
   id: number
@@ -17,11 +18,38 @@ const { t } = useI18n()
 let fileId = 0
 
 const files = ref<FileEntry[]>([])
-const processLoading = ref(true)
+const processingCount = ref(0)
+const processLoading = computed(() => processingCount.value > 0)
 const uploadLoading = ref(false)
 
 const { config: uploadConfig } = useUploadConfig()
 const { config: aiConfig } = useAIConfig()
+
+const acceptedFileTypes = 'image/jpeg,image/jpg,image/png,image/webp,image/avif,.jpg,.jpeg,.png,.webp,.avif'
+
+function getOriginalFormat(file: File): 'jpeg' | 'webp' | 'avif' | null {
+  switch (file.type.toLowerCase()) {
+    case 'image/jpeg':
+    case 'image/jpg':
+    case 'image/png':
+      // PNG originals use the JPEG fallback column when the original is uploaded.
+      return 'jpeg'
+    case 'image/webp':
+      return 'webp'
+    case 'image/avif':
+      return 'avif'
+    case '': {
+      const extension = file.name.split('.').pop()?.toLowerCase()
+      if (extension === 'jpg' || extension === 'jpeg' || extension === 'png')
+        return 'jpeg'
+      if (extension === 'webp' || extension === 'avif')
+        return extension
+      return null
+    }
+    default:
+      return null
+  }
+}
 
 // Compression (AVIF especially) takes minutes, so leaving the page while files
 // are staged silently throws that work away. Both the browser close and the
@@ -79,36 +107,28 @@ function setFile(fileEntry: FileEntry) {
 const pStore = usePhotosStore()
 const photosStore = pStore.photosStore
 
-const uploadLimit = pLimit(4)
-async function upload(fileEntry: FileEntry) {
-  fileEntry.uploadLoading = true
-  setFile(fileEntry)
+function createUploadFormData(fileEntry: FileEntry) {
   const formData = new FormData()
-  if (
-    fileEntry.compressedFile?.jpeg instanceof File
-    || fileEntry.compressedFile?.webp instanceof File
-    || fileEntry.compressedFile?.avif instanceof File
-  ) {
-    Object.entries(fileEntry.compressedFile || {}).forEach(([type, compressedFile]) => {
-      if (compressedFile) {
-        formData.append(type, compressedFile)
-      }
-    })
-  }
-  else {
-    // thumbnail only
-    if (fileEntry.compressedFile?.thumbnail instanceof File) {
-      formData.append('thumbnail', fileEntry.compressedFile.thumbnail)
+  const compressedFile = getCompleteCompressedFiles(fileEntry.compressedFile)
+  const requestedFormats = Object.keys(compressedFile ?? {}) as CompressKeys[]
+
+  for (const type of requestedFormats) {
+    const variant = compressedFile?.[type]
+    if (!(variant instanceof File)) {
+      throw new Error(`The requested ${type} variant has not been generated successfully`)
     }
-    // original file
-    if (fileEntry.file.type === 'image/webp')
-      formData.append('webp', fileEntry.file)
-    else if (fileEntry.file.type === 'image/avif')
-      formData.append('avif', fileEntry.file)
-    else
-      formData.append('jpeg', fileEntry.file)
+    formData.append(type, variant)
   }
-  formData.append('fileModified', fileEntry.file.lastModified.toString())
+
+  const fullSizeFormats = ['jpeg', 'webp', 'avif'] as const
+  if (!fullSizeFormats.some(type => formData.get(type) instanceof File)) {
+    const originalFormat = getOriginalFormat(fileEntry.file)
+    if (!originalFormat)
+      throw new Error('Only JPEG, PNG, WebP, and AVIF images are supported')
+    formData.append(originalFormat, fileEntry.file)
+  }
+
+  formData.append('fileModified', new Date(fileEntry.file.lastModified).toISOString())
   Object.entries(fileEntry.photo).forEach(([key, value]) => {
     if (value instanceof Date) {
       formData.append(key, value.toISOString())
@@ -120,8 +140,20 @@ async function upload(fileEntry: FileEntry) {
       formData.append(key, value)
     }
   })
+  return formData
+}
 
+const uploadLimit = pLimit(4)
+const pendingUploads = new Set<number>()
+async function upload(fileEntry: FileEntry) {
+  if (pendingUploads.has(fileEntry.id) || processLoading.value)
+    return
+
+  pendingUploads.add(fileEntry.id)
+  fileEntry.uploadLoading = true
+  setFile(fileEntry)
   try {
+    const formData = createUploadFormData(fileEntry)
     const response = await uploadLimit(() => $fetch<{
       success: boolean
     }>('/api/photos/upload', {
@@ -129,38 +161,43 @@ async function upload(fileEntry: FileEntry) {
       body: formData,
     }))
 
-    if (response.success) {
-      toast.success(t('upload_photo.uploaded', { title: fileEntry.photo.title || fileEntry.file.name }))
-      const index = files.value.findIndex(f => f.id === fileEntry.id)
-      if (index !== -1) {
-        files.value.splice(index, 1)
-      }
-      photosStore.clear()
+    if (!response.success)
+      throw new Error('Upload did not complete')
+
+    toast.success(t('upload_photo.uploaded', { title: fileEntry.photo.title || fileEntry.file.name }))
+    const index = files.value.findIndex(f => f.id === fileEntry.id)
+    if (index !== -1) {
+      files.value.splice(index, 1)
     }
-    else {
-      toast.error(t('upload_photo.upload_failed'), {
-        description: t('toast.try_again'),
-      })
-      fileEntry.uploadLoading = false
-      setFile(fileEntry)
-    }
+    photosStore.clear()
   }
   catch (error) {
     console.error(error)
     toast.error(t('upload_photo.upload_failed'), {
       description: getErrorMessage(error, t('toast.try_again')),
     })
-    fileEntry.uploadLoading = false
-    setFile(fileEntry)
+  }
+  finally {
+    pendingUploads.delete(fileEntry.id)
+    const currentEntry = files.value.find(f => f.id === fileEntry.id)
+    if (currentEntry) {
+      currentEntry.uploadLoading = false
+      setFile(currentEntry)
+    }
   }
 }
 
 async function uploadAll() {
-  const uploadTask = files.value.map(upload)
+  if (uploadLoading.value || processLoading.value)
+    return
+
   uploadLoading.value = true
-  await Promise.allSettled(uploadTask).finally(() => {
+  try {
+    await Promise.allSettled(files.value.map(upload))
+  }
+  finally {
     uploadLoading.value = false
-  })
+  }
 }
 
 async function processFileExif(fileEntry: FileEntry) {
@@ -216,25 +253,36 @@ async function processFileCompress(fileEntry: FileEntry) {
       type,
       value ? 'loading' : undefined,
     ],
-  ))
-  if (formatsConfig.thumbnail && aiConfig.value.enabled) {
-    fileEntry.aiLoading = true
-  }
+  )) as compressFiles
   setFile(fileEntry)
-  await compressImageMultiResult(
-    fileEntry.file,
-    formatsConfig,
-    async (type, file) => {
-      fileEntry.compressedFile = {
-        ...fileEntry.compressedFile,
-        [type]: file,
-      }
-      setFile(fileEntry)
-      if (type === 'thumbnail' && aiConfig.value.enabled) {
-        await processFileAiDescription(fileEntry, file)
-      }
-    },
-  )
+  try {
+    await compressImageMultiResult(
+      fileEntry.file,
+      formatsConfig,
+      async (type, file) => {
+        fileEntry.compressedFile = {
+          ...fileEntry.compressedFile,
+          [type]: file,
+        }
+        setFile(fileEntry)
+        if (type === 'thumbnail' && aiConfig.value.enabled) {
+          await processFileAiDescription(fileEntry, file)
+        }
+      },
+    )
+  }
+  catch (error) {
+    console.error('Failed to compress image', error)
+    toast.error(t('upload_photo.upload_failed'), {
+      description: getErrorMessage(error, t('toast.try_again')),
+    })
+  }
+  finally {
+    // Discard the whole variant set on failure. Upload then deliberately uses
+    // the complete original instead of submitting a partial compression result.
+    fileEntry.compressedFile = getCompleteCompressedFiles(fileEntry.compressedFile)
+    setFile(fileEntry)
+  }
 }
 
 const aiLimit = pLimit(1)
@@ -246,7 +294,7 @@ async function processFileAiDescription(fileEntry: FileEntry, thumbnailFile?: Fi
     const fileToAnalyze = thumbnail instanceof File
       ? thumbnail
       : fileEntry.file
-    const aiData = await aiLimit(() => getAiImageAnalysis(fileToAnalyze, thumbnail instanceof File))
+    const aiData = await aiLimit(() => getAiImageAnalysis(fileToAnalyze, !(thumbnail instanceof File)))
     fileEntry.photo = {
       ...fileEntry.photo,
       ...aiData,
@@ -275,17 +323,28 @@ async function processFile(fileEntry: FileEntry) {
   await Promise.allSettled(task)
 }
 
-async function processFiles(rawFiles: File[]) {
-  const fileEntries: FileEntry[] = rawFiles.map((file, index) => ({
+function processFiles(rawFiles: File[]) {
+  const normalizedFiles = rawFiles.map(file => normalizeImageFile(file))
+  const supportedFiles = normalizedFiles.filter(file => getOriginalFormat(file) !== null)
+  const rejectedFiles = normalizedFiles.filter(file => getOriginalFormat(file) === null)
+  if (rejectedFiles.length > 0) {
+    toast.error(t('upload_photo.upload_failed'), {
+      description: `${rejectedFiles.map(file => file.name).join(', ')}: ${t('file_upload.type')}`,
+    })
+  }
+  if (supportedFiles.length === 0)
+    return
+
+  const fileEntries: FileEntry[] = supportedFiles.map((file, index) => ({
     id: fileId + index,
     file,
     photo: {},
   }))
   files.value.push(...fileEntries)
-  fileId += rawFiles.length
-  processLoading.value = true
+  fileId += supportedFiles.length
+  processingCount.value += fileEntries.length
   Promise.allSettled(fileEntries.map(processFile)).finally(() => {
-    processLoading.value = false
+    processingCount.value -= fileEntries.length
   })
 }
 
@@ -329,7 +388,7 @@ function closeFile(id: number) {
       <input
         type="file"
         multiple
-        accept="image/*"
+        :accept="acceptedFileTypes"
         class="hidden"
         @change="onFileChange"
       >
@@ -361,6 +420,7 @@ function closeFile(id: number) {
       :file="file.file"
       :compress-file="file.compressedFile"
       :ai-loading="file.aiLoading"
+      :process-loading="processLoading"
       :upload-loading="file.uploadLoading"
       @upload="upload(file)"
       @generate="processFileAiDescription(file)"

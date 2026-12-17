@@ -3,19 +3,20 @@ import { useAIConfig } from '../composables/useAIConfig'
 import { extractAiJson, sanitizeAiAnalysis } from './ai-sanitize'
 import { createAIClient } from './aiProviders'
 
-// Helper function to remove base64 prefix
-function removeBase64Prefix(base64: string) {
-  return base64.replace(/^data:image\/(png|jpeg|jpg|webp);base64,/, '')
-}
-
-function base64ToUint8Array(base64: string): Uint8Array {
-  const base64String = removeBase64Prefix(base64)
-  const binary = atob(base64String)
+function parseImageData(dataUrl: string) {
+  const match = /^data:(image\/(?:png|jpeg|jpg|webp|avif));base64,/i.exec(dataUrl)
+  const base64 = match
+    ? dataUrl.slice(match[0].length)
+    : dataUrl
+  const binary = atob(base64)
   const bytes = new Uint8Array(binary.length)
   for (let i = 0; i < binary.length; i++) {
     bytes[i] = binary.charCodeAt(i)
   }
-  return bytes
+  return {
+    data: bytes,
+    mediaType: match?.[1]?.toLowerCase() ?? 'image',
+  }
 }
 
 /**
@@ -70,7 +71,7 @@ export async function getAiImageAnalysis(imageFile: File, compress = true) {
   }
 
   try {
-    const base64 = await getCompressedImageBase64(imageFile, compress)
+    const image = parseImageData(await getCompressedImageBase64(imageFile, compress))
     const { text } = await generateText({
       model,
       messages: [
@@ -83,8 +84,8 @@ export async function getAiImageAnalysis(imageFile: File, compress = true) {
             },
             {
               type: 'file',
-              mediaType: 'image',
-              data: base64ToUint8Array(base64),
+              mediaType: image.mediaType,
+              data: image.data,
             },
           ],
         },

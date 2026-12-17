@@ -1,8 +1,12 @@
-import { db } from '@nuxthub/db'
+import { db, schema } from '@nuxthub/db'
 import { eq } from 'drizzle-orm'
 import { useValidatedBody, useValidatedParams, z } from 'h3-zod'
-import { purgeGalleryCache } from '../../utils/cache'
+import { purgeGalleryCache, setPrivateCacheHeaders } from '../../utils/cache'
 import { loadPhotoTags } from '../../utils/photos'
+import { preparePhotoTagStatements } from '../../utils/tag'
+
+type BatchStatement = Parameters<typeof db.batch>[0][number]
+type Photo = typeof schema.photo.$inferSelect
 
 /**
  * Editable text: omitted keeps the current value, `null` (or an empty string)
@@ -19,6 +23,7 @@ const nullableNumber = z.number().nullable().optional()
 
 export default defineEventHandler(async (event) => {
   await requireUserSession(event)
+  setPrivateCacheHeaders(event)
   const { id } = await useValidatedParams(event, z.object({
     id: z.string().min(1, 'id is required'),
   }))
@@ -49,7 +54,7 @@ export default defineEventHandler(async (event) => {
   const { tags, takenAt, ...rest } = body
 
   try {
-    const updatedPhoto = await db.update(schema.photo)
+    const updateStatement = db.update(schema.photo)
       .set({
         ...rest,
         // `undefined` leaves the column alone, `null` clears it
@@ -62,15 +67,25 @@ export default defineEventHandler(async (event) => {
       })
       .where(eq(schema.photo.id, id))
       .returning()
+    const tagStatements = await preparePhotoTagStatements(id, tags)
+    // Tag writes are guarded by photo existence, so an update that affects no
+    // row cannot commit partial tag changes alongside its 404 result.
+    const statements: BatchStatement[] = [updateStatement, ...tagStatements]
+    const results = await db.batch(statements as unknown as Parameters<typeof db.batch>[0])
+    const updatedPhoto = (results[0] as Photo[] | undefined)?.[0]
 
-    if (!updatedPhoto.length)
+    if (!updatedPhoto)
       throw createError({ statusCode: 404, message: 'photo not found' })
 
-    await processPhotoTags(id, tags)
-    await purgeGalleryCache(event)
+    if (!await purgeGalleryCache(event)) {
+      throw createError({
+        statusCode: 500,
+        message: 'Photo updated, but gallery cache purge failed',
+      })
+    }
 
     const tagsByPhotoId = await loadPhotoTags([id])
-    return { ...updatedPhoto[0], tags: tagsByPhotoId.get(id) ?? [] }
+    return { ...updatedPhoto, tags: tagsByPhotoId.get(id) ?? [] }
   }
   catch (error) {
     // Let our own HTTP errors (e.g. the 404 above) reach the client untouched

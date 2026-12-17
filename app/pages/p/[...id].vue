@@ -49,7 +49,9 @@ if (photoError.value) {
 const origin = useRequestURL().origin
 
 const photoImageUrl = computed(() => {
-  const path = photo.value?.webp || photo.value?.jpeg || photo.value?.avif
+  const path = photo.value
+    ? photoImage(photo.value, 'webp')
+    : undefined
   return path
     ? `${origin}/photos/${path}`
     : undefined
@@ -193,7 +195,7 @@ async function getNextPhotoIdForPreload(): Promise<string | null> {
   return null
 }
 
-function preloadImage(photo: Pick<APIDataPhoto, 'avif' | 'webp' | 'jpeg'>) {
+function preloadImage(photo: Pick<APIDataPhoto, 'avif' | 'webp' | 'jpeg' | 'thumbnail'>) {
   if (!import.meta.client || !document.body)
     return
 
@@ -220,7 +222,7 @@ function preloadImage(photo: Pick<APIDataPhoto, 'avif' | 'webp' | 'jpeg'>) {
   }
 
   const image = document.createElement('img')
-  const fallbackPath = photo.jpeg || photo.webp || photo.avif
+  const fallbackPath = photoImage(photo)
   if (!fallbackPath) {
     picture.remove()
     return

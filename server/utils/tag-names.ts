@@ -6,14 +6,19 @@ const MAX_TAG_NAME_LENGTH = 64
  */
 function normalizeTagName(name: string) {
   return name
+    // JSON can contain lone surrogates; replace those before they reach URLs or
+    // storage, while leaving every well-formed tag unchanged.
+    .toWellFormed()
     .trim()
     .replace(/^#+/, '')
     .replace(/[\s,.;:!?]+$/g, '')
     .replace(/\s+/g, ' ')
     .toLowerCase()
     // Cap last, then trim again: a cut that lands mid-name can leave a trailing
-    // space, which would miss the matching row
+    // space, which would miss the matching row. Do not leave half of a surrogate
+    // pair when the cap falls between its two code units.
     .slice(0, MAX_TAG_NAME_LENGTH)
+    .replace(/[\uD800-\uDBFF]$/, '')
     .trim()
 }
 

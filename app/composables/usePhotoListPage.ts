@@ -1,4 +1,5 @@
 import type { NavigationType } from '~/stores/navigation'
+import { defaultWindow } from '@vueuse/core'
 
 export interface PhotoListParams {
   tag?: string
@@ -22,6 +23,7 @@ export async function usePhotoListPage(
 ) {
   const { photos, hasMore, loadMore, loading } = usePhotosInfinite(params, limit)
   const paramsValue = computed(() => toValue(params))
+  const initialPhotos = photos.value
 
   const { data } = await useFetch('/api/photos', {
     params: {
@@ -33,17 +35,17 @@ export async function usePhotoListPage(
 
   // Only seed an empty state: on a client-side revisit the cached list is newer
   // than the SSR payload, and appending it again would duplicate photos.
-  if (data.value && !photos.value.length) {
+  if (data.value && photos.value === initialPhotos && !initialPhotos.length) {
     hasMore.value = data.value.hasMore
     photos.value = data.value.data.map(deserializePhoto)
   }
 
-  useInfiniteScroll(window, loadMore, {
+  useInfiniteScroll(defaultWindow, loadMore, {
     distance: scrollDistance,
     canLoadMore: () => hasMore.value,
   })
 
-  const { setupNavigation } = useNavigationSetup(type, paramsValue.value, photos, hasMore, limit)
+  const { setupNavigation } = useNavigationSetup(type, paramsValue, photos, hasMore, limit)
   setupNavigation()
 
   return { photos, hasMore, loadMore, loading }

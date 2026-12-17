@@ -33,4 +33,19 @@ describe('parseTagNames', () => {
       'a'.repeat(63),
     ])
   })
+
+  it('does not split a surrogate pair when capping a name', () => {
+    const parsed = parseTagNames(`${'a'.repeat(63)}😀`)
+    expect(parsed).toEqual([
+      'a'.repeat(63),
+    ])
+    expect(() => encodeURIComponent(parsed[0]!)).not.toThrow()
+  })
+
+  it('replaces lone surrogates without changing well-formed unicode', () => {
+    expect(parseTagNames('😀')).toEqual(['😀'])
+    const parsed = parseTagNames('bad\uD800name')
+    expect(parsed).toEqual(['bad\uFFFDname'])
+    expect(() => encodeURIComponent(parsed[0]!)).not.toThrow()
+  })
 })

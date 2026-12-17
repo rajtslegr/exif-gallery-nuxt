@@ -2,7 +2,7 @@ import type { PublicPhoto } from '../../utils/photos'
 import { db } from '@nuxthub/db'
 import { and, asc, desc, eq, inArray, like, or, sql } from 'drizzle-orm'
 import { useValidatedQuery, z } from 'h3-zod'
-import { setGalleryPhotosCacheHeaders } from '../../utils/cache'
+import { setGalleryPhotosCacheHeaders, setPrivateCacheHeaders, setVaryCookieHeader } from '../../utils/cache'
 import { loadPhotoTags, toPublicPhoto } from '../../utils/photos'
 
 const photoQuerySchema = z.object({
@@ -48,10 +48,13 @@ export default eventHandler(async (event): Promise<PhotosResponse> => {
   // Every authenticated session is an admin session, so a session is enough.
   const { user } = await getUserSession(event)
   const includePrivateFields = !!user
-  if (includePrivateFields)
-    setHeader(event, 'Cache-Control', 'private, no-store')
-  else
+  if (includePrivateFields) {
+    setPrivateCacheHeaders(event)
+  }
+  else {
     setGalleryPhotosCacheHeaders(event)
+    setVaryCookieHeader(event)
+  }
 
   const {
     limit: limitNum,

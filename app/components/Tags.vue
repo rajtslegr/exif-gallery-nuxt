@@ -3,6 +3,10 @@ const { data } = await useFetch('/api/tags', {
   key: '/api/tags',
 })
 const tags = computed(() => data.value?.data)
+
+function tagPath(name: string) {
+  return `/tag/${encodeURIComponent(name)}`
+}
 </script>
 
 <template>
@@ -10,7 +14,7 @@ const tags = computed(() => data.value?.data)
     <NuxtLinkLocale
       v-for="tag in tags"
       :key="tag.id"
-      :to="`/tag/${tag.name}`"
+      :to="tagPath(tag.name)"
       class="group px-1 rounded-lg bg-muted w-fit transition-colors relative"
     >
       <Tag :label="tag.name" />

@@ -1,13 +1,14 @@
 import { blob } from '@nuxthub/blob'
-import { db } from '@nuxthub/db'
+import { db, schema } from '@nuxthub/db'
 import { eq } from 'drizzle-orm'
-import { purgeGalleryCache } from '../../utils/cache'
+import { purgeGalleryCache, setPrivateCacheHeaders } from '../../utils/cache'
 import { dropEmptyTagsStatement, recountTagsStatement } from '../../utils/tag'
 
 type BatchStatement = Parameters<typeof db.batch>[0][number]
 
 export default eventHandler(async (event) => {
   await requireUserSession(event)
+  setPrivateCacheHeaders(event)
   const { id } = event.context.params || {}
 
   if (!id) {
@@ -56,7 +57,7 @@ export default eventHandler(async (event) => {
   // Blobs are removed only after the rows are gone: a failed DB delete must not
   // leave a record pointing at files that no longer exist.
   const formats = ['jpeg', 'webp', 'avif', 'thumbnail'] as const
-  await Promise.allSettled(formats.map(async (format) => {
+  const cleanupResults = await Promise.allSettled(formats.map(async (format) => {
     const pathname = photo[format]
     if (!pathname)
       return
@@ -65,9 +66,22 @@ export default eventHandler(async (event) => {
     }
     catch (error) {
       console.error(`Failed to delete ${format} file (${pathname}):`, error)
+      throw error
     }
   }))
+  const blobCleanupFailed = cleanupResults.some(result => result.status === 'rejected')
+  const cachePurged = await purgeGalleryCache(event)
 
-  await purgeGalleryCache(event)
+  // The row is already gone at this point. Never turn a partial cleanup into a
+  // successful response. The structured photoDeleted flag lets a future client
+  // reconcile cleanup without blindly retrying the row deletion.
+  if (blobCleanupFailed || !cachePurged) {
+    throw createError({
+      statusCode: 500,
+      statusMessage: 'Photo deleted, but blob or cache cleanup failed',
+      data: { photoDeleted: true, blobCleanupFailed, cachePurged },
+    })
+  }
+
   return { success: true }
 })
