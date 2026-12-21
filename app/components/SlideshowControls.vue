@@ -91,7 +91,11 @@ const intervalValue = computed({
               </div>
 
               <div class="px-2 py-1.5 rounded-md bg-muted flex gap-2 items-center">
-                <Checkbox id="slideshow-keep-screen-awake" v-model="keepScreenAwake" />
+                <Checkbox
+                  id="slideshow-keep-screen-awake"
+                  :model-value="keepScreenAwake"
+                  @update:model-value="keepScreenAwake = $event as boolean"
+                />
                 <Label for="slideshow-keep-screen-awake" class="flex-1 cursor-pointer">
                   {{ $t('slideshow.keep_awake') }}
                 </Label>
@@ -99,7 +103,11 @@ const intervalValue = computed({
 
               <div class="space-y-2">
                 <Label>{{ $t('slideshow.mode') }}</Label>
-                <RadioGroup v-model="mode" class="p-1 rounded-md bg-muted gap-1">
+                <RadioGroup
+                  :model-value="mode"
+                  class="p-1 rounded-md bg-muted gap-1"
+                  @update:model-value="mode = $event as SlideshowMode"
+                >
                   <div class="px-2 py-1.5 rounded-sm flex gap-2 items-center">
                     <RadioGroupItem id="slideshow-mode-loop" value="loop" />
                     <Label for="slideshow-mode-loop" class="flex-1 gap-1.5 cursor-pointer">

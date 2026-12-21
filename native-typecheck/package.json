@@ -1,0 +1,12 @@
+{
+  "name": "native-typecheck",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "typecheck": "tsc --noEmit --runExternalCode && tsc --noEmit -p ../.nuxt/tsconfig.server.json && tsc --noEmit -p ../.nuxt/tsconfig.shared.json && tsc --noEmit -p ../.nuxt/tsconfig.node.json"
+  },
+  "devDependencies": {
+    "@vue/content-mapper": "4.0.0-alpha.15",
+    "typescript": "7.1.2"
+  }
+}

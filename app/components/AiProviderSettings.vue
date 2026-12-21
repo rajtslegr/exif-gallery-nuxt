@@ -39,7 +39,8 @@ function selectProvider(providerId: string) {
     <div class="flex gap-2 items-center">
       <Checkbox
         id="enable-ai"
-        v-model="aiConfig.enabled"
+        :model-value="aiConfig.enabled"
+        @update:model-value="aiConfig.enabled = $event as boolean"
       />
       <Label for="enable-ai">{{ $t('ai_config.enable') }}</Label>
     </div>

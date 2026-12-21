@@ -35,10 +35,17 @@ pnpm preview      # preview the production build
 pnpm deploy       # build and deploy to Cloudflare Workers
 pnpm db:generate  # generate a Drizzle migration after editing server/db/schema.ts
 pnpm lint --fix   # ESLint (@antfu/eslint-config)
-pnpm typecheck    # vue-tsc
+pnpm typecheck    # native TS 7.1.2 + Vue content mapper (app/server/shared/node)
 pnpm test         # Vitest unit tests (server/utils)
 pnpm logs         # wrangler tail of the deployment
 ```
+
+Typechecking uses the isolated `native-typecheck` workspace: native TypeScript
+7.1.2 checks the Nuxt app, server, shared, and node projects, with
+`@vue/content-mapper` checking Vue SFCs in the app project. It requires a Node
+version supported by the mapper (Node `^20.19.0` or `>=22.12.0`). The root
+TypeScript 6.0.3 dependency remains for ESLint compatibility; `vue-tsc` is not
+used.
 
 ## Environment variables
 

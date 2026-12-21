@@ -17,9 +17,13 @@ pnpm build        # production build
 pnpm deploy       # build + wrangler deploy
 pnpm db:generate  # Drizzle migration after schema changes
 pnpm lint --fix   # ESLint (@antfu/eslint-config) — always run after edits
-pnpm typecheck    # vue-tsc
+pnpm typecheck    # native TS 7.1.2 + Vue content mapper (app/server/shared/node)
 pnpm test         # Vitest, specs live next to sources in server/utils
 ```
+
+Typechecking uses the isolated `native-typecheck` workspace with native TypeScript
+7.1.2 and `@vue/content-mapper` for Vue SFCs. The root TypeScript 6.0.3 remains
+for ESLint compatibility. The mapper requires Node `^20.19.0` or `>=22.12.0`.
 
 ## Layout
 

@@ -16,7 +16,7 @@ const { orderBy, order, setSort } = usePhotoSort()
     </DropdownMenuTrigger>
     <DropdownMenuContent align="end">
       <!-- Sort direction group -->
-      <DropdownMenuRadioGroup v-model="order" @update:model-value="v => setSort(orderBy, v as 'asc' | 'desc')">
+      <DropdownMenuRadioGroup :model-value="order" @update:model-value="v => setSort(orderBy, v as 'asc' | 'desc')">
         <DropdownMenuLabel class="text-xs text-muted-foreground">
           {{ $t('sort.direction') }}
         </DropdownMenuLabel>
@@ -37,7 +37,7 @@ const { orderBy, order, setSort } = usePhotoSort()
       <DropdownMenuSeparator />
 
       <!-- Sort field group -->
-      <DropdownMenuRadioGroup v-model="orderBy" @update:model-value="v => setSort(v as 'takenAt' | 'createdAt' | 'priorityOrder')">
+      <DropdownMenuRadioGroup :model-value="orderBy" @update:model-value="v => setSort(v as 'takenAt' | 'createdAt' | 'priorityOrder')">
         <DropdownMenuLabel class="text-xs text-muted-foreground">
           {{ $t('sort.field') }}
         </DropdownMenuLabel>
