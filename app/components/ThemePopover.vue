@@ -25,7 +25,7 @@ const attrs = useAttrs()
         <p>{{ $t('header.theme') }}</p>
       </TooltipContent>
       <PopoverContent :side-offset="8" align="end" class="w-96">
-        <ThemeCustomizer :all-colors="allColors" />
+        <ThemeCustomizer />
       </PopoverContent>
     </Tooltip>
   </Popover>

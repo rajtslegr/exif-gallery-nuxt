@@ -5,6 +5,9 @@ shamefullyHoist: true
 shellEmulator: true
 strictDepBuilds: false
 
+packages:
+  - native-typecheck
+
 allowBuilds:
   '@parcel/watcher': true
   esbuild: true

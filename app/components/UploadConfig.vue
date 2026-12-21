@@ -14,7 +14,8 @@ const { config: uploadConfig } = useUploadConfig()
     <div class="flex gap-2 items-center">
       <Checkbox
         id="enable-compression"
-        v-model="uploadConfig.enableCompression"
+        :model-value="uploadConfig.enableCompression"
+        @update:model-value="uploadConfig.enableCompression = $event as boolean"
       />
       <Label for="enable-compression">{{ $t('compression_config.enable') }}</Label>
       <Tooltip>
@@ -32,21 +33,24 @@ const { config: uploadConfig } = useUploadConfig()
         <div class="flex gap-2 items-center">
           <Checkbox
             id="formats-jpeg"
-            v-model="uploadConfig.formats.jpeg"
+            :model-value="uploadConfig.formats.jpeg"
+            @update:model-value="uploadConfig.formats.jpeg = $event as boolean"
           />
           <Label for="formats-jpeg">{{ $t('compression_config.jpeg') }}</Label>
         </div>
         <div class="flex gap-2 items-center">
           <Checkbox
             id="formats-webp"
-            v-model="uploadConfig.formats.webp"
+            :model-value="uploadConfig.formats.webp"
+            @update:model-value="uploadConfig.formats.webp = $event as boolean"
           />
           <Label for="formats-webp">{{ $t('compression_config.webp') }}</Label>
         </div>
         <div class="flex gap-2 items-center">
           <Checkbox
             id="formats-avif"
-            v-model="uploadConfig.formats.avif"
+            :model-value="uploadConfig.formats.avif"
+            @update:model-value="uploadConfig.formats.avif = $event as boolean"
           />
           <Label for="formats-avif">{{ $t('compression_config.avif') }}</Label>
           <Tooltip>
@@ -63,7 +67,8 @@ const { config: uploadConfig } = useUploadConfig()
     <div class="flex gap-2 items-center">
       <Checkbox
         id="enable-auto-resize"
-        v-model="uploadConfig.enableAutoResize"
+        :model-value="uploadConfig.enableAutoResize"
+        @update:model-value="uploadConfig.enableAutoResize = $event as boolean"
       />
       <Label for="enable-auto-resize">{{ $t('compression_config.auto_resize') }}</Label>
       <Tooltip>
@@ -78,7 +83,8 @@ const { config: uploadConfig } = useUploadConfig()
     <div class="flex gap-2 items-center">
       <Checkbox
         id="formats-thumbnail"
-        v-model="uploadConfig.formats.thumbnail"
+        :model-value="uploadConfig.formats.thumbnail"
+        @update:model-value="uploadConfig.formats.thumbnail = $event as boolean"
       />
       <Label for="formats-thumbnail">{{ $t('compression_config.thumbnail') }}</Label>
     </div>

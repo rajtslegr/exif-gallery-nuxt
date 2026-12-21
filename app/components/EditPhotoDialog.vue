@@ -5,7 +5,7 @@ const { photo } = defineProps<{
   photo: IPhoto | undefined
 }>()
 
-const open = defineModel<boolean>('open')
+const open = defineModel<boolean>('open', { default: false })
 
 const { loggedIn } = useUserSession()
 const pStore = usePhotosStore()
