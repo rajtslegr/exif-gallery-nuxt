@@ -13,4 +13,18 @@ export default antfu({
     'node/prefer-global/process': 'off',
     'e18e/prefer-static-regex': 'off',
   },
+}, {
+  files: ['pnpm-workspace.yaml'],
+  rules: {
+    'pnpm/yaml-enforce-settings': [
+      'error',
+      {
+        autofix: true,
+        settings: {
+          minimumReleaseAgeExcludePrune: true,
+          shellEmulator: true,
+        },
+      },
+    ],
+  },
 })
