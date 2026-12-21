@@ -20,7 +20,7 @@
   "dependencies": {
     "@ai-sdk/google": "4.0.145",
     "@ai-sdk/openai": "4.0.138",
-    "@ai-sdk/openai-compatible": "3.0.107",
+    "@ai-sdk/openai-compatible": "3.0.109",
     "@jsquash/avif": "2.1.1",
     "@jsquash/jpeg": "1.6.0",
     "@jsquash/png": "3.1.1",
