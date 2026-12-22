@@ -44,8 +44,8 @@ Typechecking uses the isolated `native-typecheck` workspace: native TypeScript
 7.1.2 checks the Nuxt app, server, shared, and node projects, with
 `@vue/content-mapper` checking Vue SFCs in the app project. It requires a Node
 version supported by the mapper (Node `^20.19.0` or `>=22.12.0`). The root
-TypeScript 6.0.3 dependency remains for ESLint compatibility; `vue-tsc` is not
-used.
+TypeScript 6.0.3 dependency remains for ESLint, Vue compiler, and NuxtHub
+compatibility; `vue-tsc` is not used.
 
 ## Environment variables
 
