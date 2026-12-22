@@ -1,4 +1,12 @@
+# Temporary: Vercel's trust-fix releases are inside pnpm's implicit 24-hour age.
+# See https://github.com/vercel/vercel/issues/17408
 minimumReleaseAgeExcludePrune: true
+minimumReleaseAgeExclude:
+  - '@vercel/cli-config@0.6.3'
+  - '@vercel/cli-exec@2.0.4'
+  - '@vercel/oidc@6.0.7'
+
+trustPolicy: no-downgrade
 autoInstallPeers: false
 strictPeerDependencies: false
 shamefullyHoist: true
@@ -7,6 +15,12 @@ strictDepBuilds: false
 
 packages:
   - native-typecheck
+
+overrides:
+  # AI SDK 7.1.15 resolves 6.0.4; 6.0.7 is Vercel's no-downgrade fix.
+  '@vercel/oidc@6.0.4': 6.0.7
+  # Babel's ^6.3.1 range; 6.3.2 adds SLSA provenance.
+  semver@^6.3.1: 6.3.2
 
 allowBuilds:
   '@parcel/watcher': true
