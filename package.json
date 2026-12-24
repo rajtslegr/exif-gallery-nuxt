@@ -18,7 +18,7 @@
     "logs": "wrangler tail"
   },
   "dependencies": {
-    "@ai-sdk/google": "4.0.147",
+    "@ai-sdk/google": "4.0.148",
     "@ai-sdk/openai": "4.0.142",
     "@ai-sdk/openai-compatible": "3.0.110",
     "@jsquash/avif": "2.1.1",
