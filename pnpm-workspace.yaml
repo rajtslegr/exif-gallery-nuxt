@@ -18,7 +18,7 @@ packages:
 
 overrides:
   # AI SDK 7.1.15 resolves 6.0.4; 6.0.7 is Vercel's no-downgrade fix.
-  '@vercel/oidc@6.0.4': 6.0.8
+  '@vercel/oidc@6.0.4': 6.0.9
   # Babel's ^6.3.1 range; 6.3.2 adds SLSA provenance.
   semver@^6.3.1: 7.8.6
 
